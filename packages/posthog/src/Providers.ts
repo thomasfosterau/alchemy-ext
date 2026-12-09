@@ -7,21 +7,30 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import { PostHogAuth } from "./AuthProvider.ts";
 import * as Credentials from "./Credentials.ts";
+import { Dashboard, DashboardProvider } from "./Dashboard.ts";
 import { FeatureFlag, FeatureFlagProvider } from "./FeatureFlag.ts";
 import { Project, ProjectProvider } from "./Project.ts";
+import { Survey, SurveyProvider } from "./Survey.ts";
 
 export class Providers extends Provider.ProviderCollection<Providers>()("PostHog") {}
 
 export type ProviderRequirements = Layer.Services<ReturnType<typeof providers>>;
 
 /**
- * PostHog providers and credentials. Wires up the Project and FeatureFlag
- * resources, and registers the PostHog AuthProvider so
+ * PostHog providers and credentials. Wires up the Project, FeatureFlag,
+ * Dashboard and Survey resources, and registers the PostHog AuthProvider so
  * `alchemy profile edit` can configure it.
  */
 export const providers = () =>
-  Layer.effect(Providers, Provider.collection([FeatureFlag, Project])).pipe(
-    Layer.provide(Layer.mergeAll(FeatureFlagProvider(), ProjectProvider())),
+  Layer.effect(Providers, Provider.collection([Dashboard, FeatureFlag, Project, Survey])).pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        DashboardProvider(),
+        FeatureFlagProvider(),
+        ProjectProvider(),
+        SurveyProvider(),
+      ),
+    ),
     Layer.provideMerge(Layer.succeed(PostHogRetry, DeployRetry.policy)),
     Layer.provideMerge(Credentials.providedOrDefault()),
     Layer.provideMerge(FetchHttpClient.layer),
