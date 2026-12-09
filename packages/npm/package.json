@@ -1,7 +1,7 @@
 {
   "name": "@thomasfosterau/alchemy-npm",
   "version": "0.1.0",
-  "description": "npm trusted publishing, teams and package access for Alchemy.",
+  "description": "npm organizations, teams, package access, dist-tags, deprecations, tokens and trusted publishing for Alchemy.",
   "keywords": [
     "alchemy",
     "effect",
@@ -49,11 +49,13 @@
   },
   "dependencies": {
     "@distilled.cloud/core": "catalog:",
-    "@distilled.cloud/npm": "catalog:"
+    "@distilled.cloud/npm": "catalog:",
+    "semver": "catalog:"
   },
   "devDependencies": {
     "@alchemy.run/test": "catalog:",
     "@types/bun": "catalog:",
+    "@types/semver": "catalog:",
     "alchemy": "catalog:",
     "effect": "catalog:",
     "typescript": "catalog:"

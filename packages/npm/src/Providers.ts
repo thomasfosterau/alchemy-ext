@@ -7,10 +7,18 @@ import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import { AccessToken, AccessTokenProvider } from "./AccessToken.ts";
 import { NpmAuth } from "./AuthProvider.ts";
 import * as Credentials from "./Credentials.ts";
+import { DistTag, DistTagProvider } from "./DistTag.ts";
+import { OrgMember, OrgMemberProvider } from "./OrgMember.ts";
 import { NpmOtp, NpmOtpLive } from "./Otp.ts";
 import { PackageAccess, PackageAccessProvider } from "./PackageAccess.ts";
+import { PackageDeprecation, PackageDeprecationProvider } from "./PackageDeprecation.ts";
+import { PackageOwner, PackageOwnerProvider } from "./PackageOwner.ts";
+import { NpmPassword, NpmPasswordLive } from "./Password.ts";
+import { Team, TeamProvider } from "./Team.ts";
+import { TeamMember, TeamMemberProvider } from "./TeamMember.ts";
 import { TeamPackageAccess, TeamPackageAccessProvider } from "./TeamPackageAccess.ts";
 import { TrustedPublisher, TrustedPublisherProvider } from "./TrustedPublisher.ts";
 
@@ -32,24 +40,55 @@ const otpProvidedOrDefault = () =>
   );
 
 /**
- * npm providers and credentials. Wires up the TrustedPublisher,
- * PackageAccess and TeamPackageAccess resources, one-time password
- * prompting, and registers the npm AuthProvider so `alchemy profile edit`
+ * An {@link NpmPassword} provided from outside wins (e.g.
+ * `Password.fromPassword`), otherwise {@link NpmPasswordLive}.
+ */
+const passwordProvidedOrDefault = () =>
+  NpmPassword.pipe(
+    Effect.serviceOption,
+    Effect.map((provided) =>
+      Option.isSome(provided) ? Layer.succeed(NpmPassword, provided.value) : NpmPasswordLive,
+    ),
+    Layer.unwrap,
+  );
+
+/**
+ * npm providers and credentials. Wires up every npm resource, one-time
+ * password and account password prompting, and registers the npm AuthProvider so `alchemy profile edit`
  * can configure it.
  */
 export const providers = () =>
   Layer.effect(
     Providers,
-    Provider.collection([PackageAccess, TeamPackageAccess, TrustedPublisher]),
+    Provider.collection([
+      AccessToken,
+      DistTag,
+      OrgMember,
+      PackageAccess,
+      PackageDeprecation,
+      PackageOwner,
+      Team,
+      TeamMember,
+      TeamPackageAccess,
+      TrustedPublisher,
+    ]),
   ).pipe(
     Layer.provide(
       Layer.mergeAll(
+        AccessTokenProvider(),
+        DistTagProvider(),
+        OrgMemberProvider(),
         PackageAccessProvider(),
+        PackageDeprecationProvider(),
+        PackageOwnerProvider(),
+        TeamProvider(),
+        TeamMemberProvider(),
         TeamPackageAccessProvider(),
         TrustedPublisherProvider(),
       ),
     ),
     Layer.provideMerge(otpProvidedOrDefault()),
+    Layer.provideMerge(passwordProvidedOrDefault()),
     Layer.provideMerge(Layer.succeed(NpmRetry, DeployRetry.policy)),
     Layer.provideMerge(Credentials.providedOrDefault()),
     Layer.provideMerge(FetchHttpClient.layer),
