@@ -1,9 +1,9 @@
-# @alchemy-ext/npm
+# @thomasfosterau/alchemy-npm
 
 [npm](https://www.npmjs.com) for [Alchemy](https://alchemy.run): trusted publishing, package access settings and team access, built on [`@distilled.cloud/npm`](https://www.npmjs.com/package/@distilled.cloud/npm).
 
 ```sh
-npm install alchemy @alchemy-ext/npm effect
+npm install alchemy @thomasfosterau/alchemy-npm effect
 ```
 
 ```typescript

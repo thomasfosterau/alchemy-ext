@@ -1,5 +1,5 @@
 {
-  "name": "@alchemy-ext/sentry",
+  "name": "@thomasfosterau/alchemy-sentry",
   "version": "0.1.0",
   "description": "Sentry teams, projects and client keys (DSNs) for Alchemy.",
   "keywords": [
@@ -8,7 +8,7 @@
     "infrastructure-as-code",
     "sentry"
   ],
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/thomasfosterau/alchemy-ext.git",
@@ -64,7 +64,7 @@
   },
   "alchemy": {
     "contributes": [
-      "@alchemy-ext/sentry/Contributions"
+      "@thomasfosterau/alchemy-sentry/Contributions"
     ]
   }
 }

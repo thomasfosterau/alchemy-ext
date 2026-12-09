@@ -1,7 +1,7 @@
-import * as NPM from "@alchemy-ext/npm";
 import { expect } from "@alchemy.run/test";
 import * as Test from "@alchemy.run/test/Alchemy";
 import * as Access from "@distilled.cloud/npm/access";
+import * as NPM from "@thomasfosterau/alchemy-npm";
 import * as Effect from "effect/Effect";
 import { MinimumLogLevel } from "effect/References";
 

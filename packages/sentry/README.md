@@ -1,9 +1,9 @@
-# @alchemy-ext/sentry
+# @thomasfosterau/alchemy-sentry
 
 [Sentry](https://sentry.io) for [Alchemy](https://alchemy.run): teams, projects and client keys (DSNs), built on [`@distilled.cloud/sentry`](https://www.npmjs.com/package/@distilled.cloud/sentry).
 
 ```sh
-npm install alchemy @alchemy-ext/sentry effect
+npm install alchemy @thomasfosterau/alchemy-sentry effect
 ```
 
 ```typescript

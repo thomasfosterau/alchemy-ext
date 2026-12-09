@@ -1,9 +1,9 @@
-# @alchemy-ext/posthog
+# @thomasfosterau/alchemy-posthog
 
 [PostHog](https://posthog.com) for [Alchemy](https://alchemy.run): projects and feature flags, built on [`@distilled.cloud/posthog`](https://www.npmjs.com/package/@distilled.cloud/posthog).
 
 ```sh
-npm install alchemy @alchemy-ext/posthog effect
+npm install alchemy @thomasfosterau/alchemy-posthog effect
 ```
 
 ```typescript

@@ -1,5 +1,5 @@
 {
-  "name": "@alchemy-ext/posthog",
+  "name": "@thomasfosterau/alchemy-posthog",
   "version": "0.1.0",
   "description": "PostHog projects and feature flags for Alchemy.",
   "keywords": [
@@ -8,7 +8,7 @@
     "infrastructure-as-code",
     "posthog"
   ],
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/thomasfosterau/alchemy-ext.git",
@@ -64,7 +64,7 @@
   },
   "alchemy": {
     "contributes": [
-      "@alchemy-ext/posthog/Contributions"
+      "@thomasfosterau/alchemy-posthog/Contributions"
     ]
   }
 }

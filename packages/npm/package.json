@@ -1,5 +1,5 @@
 {
-  "name": "@alchemy-ext/npm",
+  "name": "@thomasfosterau/alchemy-npm",
   "version": "0.1.0",
   "description": "npm trusted publishing, teams and package access for Alchemy.",
   "keywords": [
@@ -8,7 +8,7 @@
     "infrastructure-as-code",
     "npm"
   ],
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/thomasfosterau/alchemy-ext.git",
@@ -64,7 +64,7 @@
   },
   "alchemy": {
     "contributes": [
-      "@alchemy-ext/npm/Contributions"
+      "@thomasfosterau/alchemy-npm/Contributions"
     ]
   }
 }

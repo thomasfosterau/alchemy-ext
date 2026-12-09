@@ -1,8 +1,8 @@
-import * as PostHog from "@alchemy-ext/posthog";
 import { expect } from "@alchemy.run/test";
 import * as Test from "@alchemy.run/test/Alchemy";
 import * as Flags from "@distilled.cloud/posthog/feature_flags";
 import * as Org from "@distilled.cloud/posthog/organizations";
+import * as PostHog from "@thomasfosterau/alchemy-posthog";
 import * as Effect from "effect/Effect";
 import { MinimumLogLevel } from "effect/References";
 

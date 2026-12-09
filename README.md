@@ -4,17 +4,17 @@ Community [Alchemy](https://alchemy.run) providers, built on the [Distilled](htt
 
 | Package | Resources |
 | --- | --- |
-| [`@alchemy-ext/posthog`](./packages/posthog) | `PostHog.Project`, `PostHog.FeatureFlag` |
-| [`@alchemy-ext/sentry`](./packages/sentry) | `Sentry.Team`, `Sentry.Project`, `Sentry.ClientKey` |
-| [`@alchemy-ext/npm`](./packages/npm) | `NPM.TrustedPublisher`, `NPM.PackageAccess`, `NPM.TeamPackageAccess` |
+| [`@thomasfosterau/alchemy-posthog`](./packages/posthog) | `PostHog.Project`, `PostHog.FeatureFlag` |
+| [`@thomasfosterau/alchemy-sentry`](./packages/sentry) | `Sentry.Team`, `Sentry.Project`, `Sentry.ClientKey` |
+| [`@thomasfosterau/alchemy-npm`](./packages/npm) | `NPM.TrustedPublisher`, `NPM.PackageAccess`, `NPM.TeamPackageAccess` |
 
 ## Using a provider
 
 ```typescript
 // alchemy.run.ts
 import * as Alchemy from "alchemy";
-import * as PostHog from "@alchemy-ext/posthog";
-import * as Sentry from "@alchemy-ext/sentry";
+import * as PostHog from "@thomasfosterau/alchemy-posthog";
+import * as Sentry from "@thomasfosterau/alchemy-sentry";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -64,4 +64,8 @@ pnpm lint
 pnpm fmt
 ```
 
-The tests under `packages/*/test` are live: they deploy real resources, as upstream's integration tests do, and skip themselves unless the environment variables they document are set. Run one package's suite with `pnpm --filter @alchemy-ext/sentry test`.
+The tests under `packages/*/test` are live: they deploy real resources, as upstream's integration tests do, and skip themselves unless the environment variables they document are set. Run one package's suite with `pnpm --filter @thomasfosterau/alchemy-sentry test`.
+
+## License
+
+Apache-2.0, the same licence as upstream Alchemy. See [LICENSE](./LICENSE).
