@@ -1,0 +1,70 @@
+{
+  "name": "@thomasfosterau/alchemy-npm",
+  "version": "0.1.0",
+  "description": "npm trusted publishing, teams and package access for Alchemy.",
+  "keywords": [
+    "alchemy",
+    "effect",
+    "infrastructure-as-code",
+    "npm"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thomasfosterau/alchemy-ext.git",
+    "directory": "packages/npm"
+  },
+  "files": [
+    "lib",
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./lib/index.d.ts",
+        "bun": "./src/index.ts",
+        "worker": "./src/index.ts",
+        "default": "./lib/index.js"
+      },
+      "./*": {
+        "types": "./lib/*.d.ts",
+        "bun": "./src/*.ts",
+        "worker": "./src/*.ts",
+        "default": "./lib/*.js"
+      },
+      "./package.json": "./package.json"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "alchemy-test"
+  },
+  "dependencies": {
+    "@distilled.cloud/core": "catalog:",
+    "@distilled.cloud/npm": "catalog:"
+  },
+  "devDependencies": {
+    "@alchemy.run/test": "catalog:",
+    "@types/bun": "catalog:",
+    "alchemy": "catalog:",
+    "effect": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "alchemy": "catalog:",
+    "effect": "catalog:"
+  },
+  "alchemy": {
+    "contributes": [
+      "@thomasfosterau/alchemy-npm/Contributions"
+    ]
+  }
+}

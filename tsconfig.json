@@ -1,0 +1,8 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/posthog" },
+    { "path": "./packages/sentry" },
+    { "path": "./packages/npm" }
+  ]
+}

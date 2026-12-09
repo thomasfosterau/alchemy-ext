@@ -1,0 +1,23 @@
+{
+  "name": "alchemy-ext",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Community Alchemy providers built on Distilled SDKs, incubated here before being proposed upstream.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r run build",
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json",
+    "test": "pnpm -r run test",
+    "fmt": "oxfmt .",
+    "fmt:check": "oxfmt --check .",
+    "lint": "oxlint ."
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  },
+  "packageManager": "pnpm@10.28.0"
+}

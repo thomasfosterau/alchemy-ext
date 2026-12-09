@@ -1,0 +1,17 @@
+packages:
+  - packages/*
+
+# Versions track upstream Alchemy's catalog so the packages can move into
+# alchemy-run/alchemy with no dependency changes.
+catalog:
+  "@alchemy.run/test": "2.0.0-beta.88"
+  "@distilled.cloud/core": "1.0.0-rc.23"
+  "@distilled.cloud/npm": "1.0.0-rc.23"
+  "@distilled.cloud/posthog": "1.0.0-rc.23"
+  "@distilled.cloud/sentry": "1.0.0-rc.23"
+  "@types/bun": "1.4.3"
+  alchemy: "2.0.0-beta.88"
+  effect: "~4.2.0"
+  oxfmt: "^0.79.0"
+  oxlint: "^1.94.0"
+  typescript: "^7.0.2"
