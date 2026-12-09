@@ -5,6 +5,7 @@ import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import { isSubset, sameTags } from "./internal.ts";
 import type { Providers } from "./Providers.ts";
 
 /** A property condition in a release condition group. */
@@ -223,36 +224,7 @@ export const toFilters = (props: FeatureFlagProps): Flags.FeatureFlagFiltersSche
   };
 };
 
-/**
- * Whether every value set in `desired` is present in `observed`. PostHog
- * fills in defaults (`variant: null`, `payloads: {}`, `aggregation_group_type_index`)
- * when it stores filters, so a deep equality check would see drift on
- * every deploy.
- */
-export const isSubset = (desired: unknown, observed: unknown): boolean => {
-  if (Array.isArray(desired)) {
-    return (
-      Array.isArray(observed) &&
-      desired.length === observed.length &&
-      desired.every((item, index) => isSubset(item, observed[index]))
-    );
-  }
-  if (desired !== null && typeof desired === "object") {
-    if (observed === null || typeof observed !== "object" || Array.isArray(observed)) {
-      return false;
-    }
-    return Object.entries(desired).every(
-      ([key, value]) =>
-        value === undefined || isSubset(value, (observed as Record<string, unknown>)[key]),
-    );
-  }
-  return desired === observed;
-};
-
-const sameTags = (desired: string[] | undefined, observed: unknown) =>
-  desired === undefined ||
-  (Array.isArray(observed) &&
-    [...desired].sort().join("\u0000") === observed.map(String).sort().join("\u0000"));
+export { isSubset };
 
 const toAttrs = Effect.fn(function* (project: string, flag: Flags.FeatureFlagOutput) {
   if (flag.id === undefined || flag.key === undefined) {
