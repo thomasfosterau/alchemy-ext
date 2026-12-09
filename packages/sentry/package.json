@@ -1,7 +1,7 @@
 {
   "name": "@thomasfosterau/alchemy-sentry",
   "version": "0.1.0",
-  "description": "Sentry teams, projects and client keys (DSNs) for Alchemy.",
+  "description": "Sentry teams, members, projects, client keys, monitors, alerts and dashboards for Alchemy.",
   "keywords": [
     "alchemy",
     "effect",
