@@ -140,3 +140,156 @@ test.provider.skipIf(!organization)(
     }).pipe(logLevel),
   { tags, timeout: 180_000 },
 );
+
+test.provider.skipIf(!organization)(
+  "cron monitor, project settings and alerting: create, update, delete",
+  (stack) =>
+    Effect.gen(function* () {
+      const org = organization!;
+      yield* stack.destroy();
+
+      const deploy = (v: 1 | 2) =>
+        stack.deploy(
+          Effect.gen(function* () {
+            const team = yield* Sentry.Team("OpsTeam", { organization: org });
+            const project = yield* Sentry.Project("OpsProject", {
+              organization: org,
+              teams: [team.slug],
+              platform: "node",
+              defaultRules: false,
+            });
+            const cron = yield* Sentry.CronMonitor("Cron", {
+              organization: org,
+              project: project.slug,
+              schedule: v === 1 ? "0 3 * * *" : [30, "minute"],
+              maxRuntime: v === 1 ? 30 : 60,
+            });
+            const filter = yield* Sentry.InboundFilter("Localhost", {
+              organization: org,
+              project: project.slug,
+              filter: "localhost",
+            });
+            const ownership = yield* Sentry.ProjectOwnership("Owners", {
+              organization: org,
+              project: project.slug,
+              rules: v === 1 ? `path:src/** #${team.slug}` : `url:*/api/* #${team.slug}`,
+            });
+            const monitor = yield* Sentry.MetricMonitor("Errors", {
+              organization: org,
+              project: project.slug,
+              dataSource: {
+                dataset: "events",
+                aggregate: "count()",
+                query: "is:unresolved",
+                time_window: 3600,
+                environment: null,
+                event_types: ["error"],
+              },
+              conditionGroup: {
+                logicType: "any",
+                conditions: [{ type: "gt", comparison: v === 1 ? 100 : 200, conditionResult: 75 }],
+              },
+            });
+            const alert = yield* Sentry.Alert("ErrorsAlert", {
+              organization: org,
+              monitors: [monitor.id],
+              triggers: {
+                logicType: "any-short",
+                conditions: [{ type: "first_seen_event", comparison: true, conditionResult: true }],
+              },
+              actionFilters: [
+                {
+                  logicType: "all",
+                  conditions: [],
+                  actions: [
+                    {
+                      type: "email",
+                      config: { targetType: "team", targetIdentifier: team.id },
+                      data: {},
+                    },
+                  ],
+                },
+              ],
+              frequency: v === 1 ? 30 : 60,
+            });
+            const dashboard = yield* Sentry.Dashboard("Dash", {
+              organization: org,
+              projects: [project.id],
+              widgets: [
+                {
+                  title: v === 1 ? "Errors" : "Errors (renamed)",
+                  display_type: "line",
+                  widget_type: "error-events",
+                  interval: "1h",
+                  queries: [
+                    {
+                      name: "",
+                      conditions: "",
+                      fields: ["count()"],
+                      aggregates: ["count()"],
+                      columns: [],
+                      orderby: "",
+                    },
+                  ],
+                },
+              ],
+            });
+            return { project, cron, filter, ownership, monitor, alert, dashboard };
+          }),
+        );
+
+      const one = yield* deploy(1);
+      expect(one.cron.scheduleType).toEqual("crontab");
+      expect(one.filter.active).toBe(true);
+      expect(one.ownership.rules).toContain("path:src/**");
+      expect(one.alert.monitors).toEqual([one.monitor.id]);
+
+      const two = yield* deploy(2);
+      expect(two.cron.id).toEqual(one.cron.id);
+      expect(two.cron.scheduleType).toEqual("interval");
+      expect(two.cron.maxRuntime).toEqual(60);
+      expect(two.ownership.rules).toContain("url:*/api/*");
+      expect(two.monitor.id).toEqual(one.monitor.id);
+      expect(two.alert.id).toEqual(one.alert.id);
+      expect(two.dashboard.id).toEqual(one.dashboard.id);
+
+      yield* stack.destroy();
+    }).pipe(logLevel),
+  { tags, timeout: 300_000 },
+);
+
+// Inviting sends an email, so this needs an address to invite.
+const inviteEmail = process.env.SENTRY_TEST_INVITE_EMAIL;
+
+test.provider.skipIf(!organization || !inviteEmail)(
+  "member invite follows teams and role",
+  (stack) =>
+    Effect.gen(function* () {
+      const org = organization!;
+      yield* stack.destroy();
+
+      const deploy = (admin: boolean) =>
+        stack.deploy(
+          Effect.gen(function* () {
+            const team = yield* Sentry.Team("MemberTeam", { organization: org });
+            const member = yield* Sentry.Member("Invitee", {
+              organization: org,
+              email: inviteEmail!,
+              sendInvite: false,
+              teams: [admin ? { team: team.slug, role: "admin" } : team.slug],
+            });
+            return { team, member };
+          }),
+        );
+
+      const one = yield* deploy(false);
+      expect(one.member.pending).toBe(true);
+      expect(one.member.teams).toEqual([one.team.slug]);
+
+      const two = yield* deploy(true);
+      expect(two.member.id).toEqual(one.member.id);
+
+      yield* stack.destroy();
+    }).pipe(logLevel),
+  { tags, timeout: 180_000 },
+);
