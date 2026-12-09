@@ -4,7 +4,7 @@ Community [Alchemy](https://alchemy.run) providers, built on the [Distilled](htt
 
 | Package | Resources |
 | --- | --- |
-| [`@thomasfosterau/alchemy-posthog`](./packages/posthog) | `PostHog.Project`, `PostHog.FeatureFlag` |
+| [`@thomasfosterau/alchemy-posthog`](./packages/posthog) | `PostHog.Project`, `PostHog.FeatureFlag`, `PostHog.Dashboard`, `PostHog.Survey` |
 | [`@thomasfosterau/alchemy-sentry`](./packages/sentry) | `Sentry.Team`, `Sentry.Project`, `Sentry.ClientKey` |
 | [`@thomasfosterau/alchemy-npm`](./packages/npm) | `NPM.TrustedPublisher`, `NPM.PackageAccess`, `NPM.TeamPackageAccess` |
 

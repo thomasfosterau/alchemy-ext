@@ -1,7 +1,9 @@
 import { expect } from "@alchemy.run/test";
 import * as Test from "@alchemy.run/test/Alchemy";
+import * as Dashboards from "@distilled.cloud/posthog/dashboards";
 import * as Flags from "@distilled.cloud/posthog/feature_flags";
 import * as Org from "@distilled.cloud/posthog/organizations";
+import * as Surveys from "@distilled.cloud/posthog/surveys";
 import * as PostHog from "@thomasfosterau/alchemy-posthog";
 import * as Effect from "effect/Effect";
 import { MinimumLogLevel } from "effect/References";
@@ -89,6 +91,91 @@ test.provider.skipIf(!projectId)(
       const restored = yield* stack.deploy(PostHog.FeatureFlag("Flag", { project, key }));
       expect(restored.key).toEqual(key);
       yield* stack.destroy();
+    }).pipe(logLevel),
+  { tags, timeout: 120_000 },
+);
+
+test.provider.skipIf(!projectId)(
+  "dashboard: create, rename, pin, soft-delete",
+  (stack) =>
+    Effect.gen(function* () {
+      const project = projectId!;
+      const name = `alchemy-test-${stack.stage}`;
+      yield* stack.destroy();
+
+      const created = yield* stack.deploy(
+        PostHog.Dashboard("Dashboard", { project, name, description: "alchemy test" }),
+      );
+      expect(created.name).toEqual(name);
+      expect(created.pinned).toBe(false);
+
+      const updated = yield* stack.deploy(
+        PostHog.Dashboard("Dashboard", {
+          project,
+          name: `${name}-renamed`,
+          pinned: true,
+          tags: ["alchemy-test"],
+        }),
+      );
+      expect(updated.id).toEqual(created.id);
+      expect(updated.name).toEqual(`${name}-renamed`);
+      expect(updated.pinned).toBe(true);
+
+      yield* stack.destroy();
+      const after = yield* Dashboards.getDashboard({
+        project_id: project,
+        id: created.id,
+        omit_tile_results: true,
+      }).pipe(Effect.catchTag("NotFound", () => Effect.undefined));
+      expect(after === undefined || after.deleted === true).toBe(true);
+    }).pipe(logLevel),
+  { tags, timeout: 120_000 },
+);
+
+test.provider.skipIf(!projectId)(
+  "survey: create draft, edit questions, delete",
+  (stack) =>
+    Effect.gen(function* () {
+      const project = projectId!;
+      const name = `alchemy-test-${stack.stage}`;
+      yield* stack.destroy();
+
+      const created = yield* stack.deploy(
+        PostHog.Survey("Survey", {
+          project,
+          name,
+          type: "api",
+          questions: [{ type: "open", question: "What should we build next?" }],
+        }),
+      );
+      expect(created.type).toEqual("api");
+      expect(created.startDate).toBeUndefined();
+
+      const updated = yield* stack.deploy(
+        PostHog.Survey("Survey", {
+          project,
+          name,
+          type: "api",
+          questions: [
+            {
+              type: "rating",
+              question: "How likely are you to recommend us?",
+              scale: 10,
+              display: "number",
+            },
+          ],
+        }),
+      );
+      expect(updated.id).toEqual(created.id);
+      const questions = (yield* Surveys.getSurvey({ project_id: project, id: created.id }))
+        .questions as { type: string }[];
+      expect(questions.map((question) => question.type)).toEqual(["rating"]);
+
+      yield* stack.destroy();
+      const after = yield* Surveys.getSurvey({ project_id: project, id: created.id }).pipe(
+        Effect.catchTag("NotFound", () => Effect.undefined),
+      );
+      expect(after).toBeUndefined();
     }).pipe(logLevel),
   { tags, timeout: 120_000 },
 );
