@@ -1,7 +1,15 @@
+export * from "./AccessToken.ts";
 export * from "./AuthProvider.ts";
 export * from "./Credentials.ts";
+export * from "./DistTag.ts";
+export * from "./OrgMember.ts";
 export * as Otp from "./Otp.ts";
 export * from "./PackageAccess.ts";
+export * from "./PackageDeprecation.ts";
+export * from "./PackageOwner.ts";
+export * as Password from "./Password.ts";
 export * from "./Providers.ts";
+export * from "./Team.ts";
+export * from "./TeamMember.ts";
 export * from "./TeamPackageAccess.ts";
 export * from "./TrustedPublisher.ts";
