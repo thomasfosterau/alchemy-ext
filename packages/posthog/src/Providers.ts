@@ -5,30 +5,74 @@ import * as DeployRetry from "alchemy/DeployRetry";
 import * as Provider from "alchemy/Provider";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
+import { Action, ActionProvider } from "./Action.ts";
+import { Annotation, AnnotationProvider } from "./Annotation.ts";
 import { PostHogAuth } from "./AuthProvider.ts";
+import { BatchExport, BatchExportProvider } from "./BatchExport.ts";
+import { Cohort, CohortProvider } from "./Cohort.ts";
 import * as Credentials from "./Credentials.ts";
 import { Dashboard, DashboardProvider } from "./Dashboard.ts";
+import { EarlyAccessFeature, EarlyAccessFeatureProvider } from "./EarlyAccessFeature.ts";
+import { Endpoint, EndpointProvider } from "./Endpoint.ts";
+import { Experiment, ExperimentProvider } from "./Experiment.ts";
 import { FeatureFlag, FeatureFlagProvider } from "./FeatureFlag.ts";
+import { HogFunction, HogFunctionProvider } from "./HogFunction.ts";
+import { Insight, InsightProvider } from "./Insight.ts";
 import { Project, ProjectProvider } from "./Project.ts";
+import { ProjectSecretApiKey, ProjectSecretApiKeyProvider } from "./ProjectSecretApiKey.ts";
+import { ReverseProxy, ReverseProxyProvider } from "./ReverseProxy.ts";
 import { Survey, SurveyProvider } from "./Survey.ts";
+import { WarehouseView, WarehouseViewProvider } from "./WarehouseView.ts";
 
 export class Providers extends Provider.ProviderCollection<Providers>()("PostHog") {}
 
 export type ProviderRequirements = Layer.Services<ReturnType<typeof providers>>;
 
 /**
- * PostHog providers and credentials. Wires up the Project, FeatureFlag,
- * Dashboard and Survey resources, and registers the PostHog AuthProvider so
- * `alchemy profile edit` can configure it.
+ * PostHog providers and credentials. Wires up every PostHog resource, and
+ * registers the PostHog AuthProvider so `alchemy profile edit` can
+ * configure it.
  */
 export const providers = () =>
-  Layer.effect(Providers, Provider.collection([Dashboard, FeatureFlag, Project, Survey])).pipe(
+  Layer.effect(
+    Providers,
+    Provider.collection([
+      Action,
+      Annotation,
+      BatchExport,
+      Cohort,
+      Dashboard,
+      EarlyAccessFeature,
+      Endpoint,
+      Experiment,
+      FeatureFlag,
+      HogFunction,
+      Insight,
+      Project,
+      ProjectSecretApiKey,
+      ReverseProxy,
+      Survey,
+      WarehouseView,
+    ]),
+  ).pipe(
     Layer.provide(
       Layer.mergeAll(
+        ActionProvider(),
+        AnnotationProvider(),
+        BatchExportProvider(),
+        CohortProvider(),
         DashboardProvider(),
+        EarlyAccessFeatureProvider(),
+        EndpointProvider(),
+        ExperimentProvider(),
         FeatureFlagProvider(),
+        HogFunctionProvider(),
+        InsightProvider(),
         ProjectProvider(),
+        ProjectSecretApiKeyProvider(),
+        ReverseProxyProvider(),
         SurveyProvider(),
+        WarehouseViewProvider(),
       ),
     ),
     Layer.provideMerge(Layer.succeed(PostHogRetry, DeployRetry.policy)),

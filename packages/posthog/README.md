@@ -1,6 +1,6 @@
 # @thomasfosterau/alchemy-posthog
 
-[PostHog](https://posthog.com) for [Alchemy](https://alchemy.run): projects and feature flags, built on [`@distilled.cloud/posthog`](https://www.npmjs.com/package/@distilled.cloud/posthog).
+[PostHog](https://posthog.com) for [Alchemy](https://alchemy.run): projects, feature flags, analytics, experiments and data pipelines, built on [`@distilled.cloud/posthog`](https://www.npmjs.com/package/@distilled.cloud/posthog).
 
 ```sh
 npm install alchemy @thomasfosterau/alchemy-posthog effect
@@ -14,16 +14,44 @@ yield* PostHog.FeatureFlag("NewCheckout", {
   conditions: [{ rolloutPercentage: 20 }],
 });
 // project.apiToken and project.apiHost configure posthog-js
+
+const dashboard = yield* PostHog.Dashboard("Overview", { project: project.id });
+yield* PostHog.Insight("PageViews", {
+  project: project.id,
+  dashboards: [dashboard.id],
+  query: {
+    kind: "InsightVizNode",
+    source: { kind: "TrendsQuery", series: [{ kind: "EventsNode", event: "$pageview" }] },
+  },
+});
 ```
 
 | Resource | Notes |
 | --- | --- |
+| **Project** | |
 | `PostHog.Project` | Defaults to the API key's current organization. Creating projects needs a plan with more than one project. |
+| `PostHog.ProjectSecretApiKey` | A project-scoped key for servers (endpoints, local flag evaluation). Its `value` is only known when the stack creates it. |
+| `PostHog.ReverseProxy` | Managed reverse proxy on your own subdomain. Point a CNAME at `targetCname`. |
+| **Feature flags and experiments** | |
 | `PostHog.FeatureFlag` | `conditions`, `variants` and `payloads` build the targeting; `filters` passes PostHog's raw shape. Deleting soft-deletes, as the UI does, and a later deploy with the same key restores the flag. |
-| `PostHog.Dashboard` | The dashboard itself, not its tiles. Deleting soft-deletes, as the UI does. Adopted by name only when one dashboard has it. |
+| `PostHog.Experiment` | Created as a draft; launch, pause and end it in the UI. Uses an existing flag with its key, or has PostHog create one. Adopted by flag key. |
+| `PostHog.EarlyAccessFeature` | A feature users opt into, backed by a flag. |
 | `PostHog.Survey` | Created as a draft and kept in sync; launch and stop it in the UI. Questions, conditions and appearance compare as subsets, because PostHog fills in defaults. Deleting deletes its responses too. |
+| **Product analytics** | |
+| `PostHog.Action` | Named group of events. Names are unique, so an action is adopted by name. |
+| `PostHog.Cohort` | Dynamic cohort from property and behavioral filters. |
+| `PostHog.Insight` | Any insight query (trends, funnels, SQL). `dashboards` places it as a tile on dashboards. |
+| `PostHog.Dashboard` | The dashboard itself; add tiles with `PostHog.Insight`'s `dashboards`. |
+| `PostHog.Annotation` | Chart marker for a release or incident. Tracked by id only. |
+| **Data** | |
+| `PostHog.Endpoint` | A query served over HTTP. A query change publishes a new version; a name change replaces it, since callers use the URL. |
+| `PostHog.WarehouseView` | Saved HogQL view, optionally refreshed on a schedule. A name change replaces it. |
+| `PostHog.HogFunction` | CDP destination, transformation, site app or webhook source, from a template or your own Hog. |
+| `PostHog.BatchExport` | Scheduled export to S3, BigQuery, Snowflake, Postgres, Redshift, Databricks or Azure. |
 
-To keep a dashboard or survey when its resource is removed from the stack, pipe it through `RemovalPolicy.retain()`.
+Resources whose names PostHog doesn't keep unique (cohorts, insights, dashboards, functions, exports, early access features) are adopted by name only when exactly one matches. Actions, cohorts, insights, dashboards, annotations, experiments and functions are soft-deleted, as the UI does; the rest are deleted. PostHog never returns secret function inputs or destination credentials, so the provider re-sends them only when their values in props change.
+
+To keep any of these when its resource is removed from the stack, pipe it through `RemovalPolicy.retain()`.
 
 ## Credentials
 
@@ -31,9 +59,14 @@ To keep a dashboard or survey when its resource is removed from the stack, pipe 
 
 ## Tests
 
-`pnpm test` with `POSTHOG_TEST_PROJECT_ID` set runs the feature flag, dashboard and survey suites in that project; add `POSTHOG_TEST_CREATE_PROJECTS=1` to also create and delete a project.
+`pnpm test` runs an offline suite against an in-memory stand-in for the API, covering request paths, no-op redeploys, soft deletes and hidden secrets. With `POSTHOG_TEST_PROJECT_ID` set it runs the live suites in that project instead; add `POSTHOG_TEST_CREATE_PROJECTS=1` to also create and delete a project.
 
 ## Notes for upstreaming
 
 - Flags can't be hard-deleted; the provider PATCHes `deleted: true`, which the generated partial-update request doesn't declare. Dashboards are the same.
+- No PostHog list operation declares a pagination trait, so `.items()`/`.pages()` aren't available; the providers page with `limit`/`offset` themselves (warehouse views page by number).
+- Insight get and update take `id: string`, while `InsightOutput.id` is a number.
+- The early access feature partial update doesn't declare `payload`, which the API applies.
+- `ProjectSecretAPIKey.value` isn't marked sensitive (its `ai_credential` is), so the SDK returns it as a plain string.
+- Warehouse view renames need a two-step plan token (`rename_plan` then `rename`); the provider replaces the view instead.
 - The SDK has no `rotate_secret_token` operation and no `secret_api_token` on projects, so there is no resource for rotating a project's tokens yet.
