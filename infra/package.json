@@ -1,0 +1,21 @@
+{
+  "name": "@thomasfosterau/alchemy-ext-infra",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The npm packages of this repository, managed with Alchemy and @thomasfosterau/alchemy-npm.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "deploy": "alchemy deploy",
+    "destroy": "alchemy destroy",
+    "plan": "alchemy plan"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@thomasfosterau/alchemy-npm": "workspace:*",
+    "@types/bun": "catalog:",
+    "alchemy": "catalog:",
+    "effect": "catalog:",
+    "typescript": "catalog:"
+  }
+}

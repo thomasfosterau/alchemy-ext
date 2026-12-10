@@ -5,8 +5,8 @@ Community [Alchemy](https://alchemy.run) providers, built on the [Distilled](htt
 | Package | Resources |
 | --- | --- |
 | [`@thomasfosterau/alchemy-posthog`](./packages/posthog) | Project, ProjectSecretApiKey, ReverseProxy, FeatureFlag, Experiment, EarlyAccessFeature, Survey, Action, Cohort, Insight, Dashboard, Annotation, Endpoint, WarehouseView, HogFunction, BatchExport |
-| [`@thomasfosterau/alchemy-sentry`](./packages/sentry) | `Sentry.Team`, `Sentry.Project`, `Sentry.ClientKey` |
-| [`@thomasfosterau/alchemy-npm`](./packages/npm) | `NPM.TrustedPublisher`, `NPM.PackageAccess`, `NPM.TeamPackageAccess` |
+| [`@thomasfosterau/alchemy-sentry`](./packages/sentry) | Team, Project, ClientKey, Member, TeamMembership, CronMonitor, MetricMonitor, Alert, Dashboard, ServiceHook, InboundFilter, ProjectOwnership |
+| [`@thomasfosterau/alchemy-npm`](./packages/npm) | TrustedPublisher, PackageAccess, Team, TeamMember, TeamPackageAccess, OrgMember, DistTag, PackageOwner, PackageDeprecation, AccessToken |
 
 ## Using a provider
 
@@ -57,14 +57,37 @@ The packages follow upstream Alchemy's provider conventions so they can move int
 
 ## Development
 
+The repository uses [Vite+](https://viteplus.dev) (`vp`) for formatting, linting, type checking and running tasks across the workspace. Install it with `curl -fsSL https://vite.plus | bash`, or use the local copy through `pnpm exec vp`.
+
 ```sh
-pnpm install
-pnpm typecheck   # tsc -b over the packages, plus the test suites
-pnpm lint
-pnpm fmt
+vp install        # pnpm install, plus the pre-commit hook (`vp staged`)
+vp check          # oxfmt, type-aware oxlint and type checks, configured in vite.config.ts
+vp check --fix    # the same, fixing what it can
+vp run -r build   # tsc -b in every package
+vp run -r test    # every package's test suite (needs Bun)
 ```
 
-The tests under `packages/*/test` are live: they deploy real resources, as upstream's integration tests do, and skip themselves unless the environment variables they document are set. Run one package's suite with `pnpm --filter @thomasfosterau/alchemy-sentry test`.
+Each package keeps upstream Alchemy's own scripts (`tsc -b`, `alchemy-test`) and has no Vite+ dependency, so it can move upstream as it is; Vite+ only lives at the root.
+
+The tests under `packages/*/test` are mostly live: they deploy real resources, as upstream's integration tests do, and skip themselves unless the environment variables they document are set. Run one package's suite with `vp run @thomasfosterau/alchemy-sentry#test`.
+
+## Publishing and npm resources
+
+The npm side of the repository is itself managed with Alchemy and `@thomasfosterau/alchemy-npm`, in [`infra/alchemy.run.ts`](./infra/alchemy.run.ts). For every public package in `packages/` it sets up:
+
+- an `NPM.TrustedPublisher` for `.github/workflows/release.yml` in the `npm` environment, so releases publish from GitHub Actions with OIDC and no npm token;
+- an `NPM.PackageAccess` that requires 2FA to publish and refuses tokens that bypass it;
+- read-write `NPM.TeamPackageAccess` for the `alchemy-maintainers` team in the `thomasfosterau` organization.
+
+Deploying needs an npm token (`NPM_TOKEN`, or `alchemy profile edit`) and one-time passwords, which it asks for in the terminal or reads from `NPM_OTP`. State is kept locally in `infra/.alchemy`.
+
+```sh
+cd infra
+pnpm run plan     # alchemy plan
+pnpm run deploy   # alchemy deploy
+```
+
+npm only accepts a trusted publisher for a package that already exists, so a new package is published once by hand before deploying: `vp run -r build`, then `pnpm -r publish --access public` from the root, which publishes each package whose version is not on npm yet and asks for a one-time password. After that, bump the version and run the **Release** workflow; it publishes each package whose version isn't on npm yet.
 
 ## License
 
