@@ -1,7 +1,7 @@
 {
   "name": "@thomasfosterau/alchemy-posthog",
   "version": "0.1.0",
-  "description": "PostHog projects and feature flags for Alchemy.",
+  "description": "PostHog projects, feature flags, analytics, experiments and data pipelines for Alchemy.",
   "keywords": [
     "alchemy",
     "effect",
