@@ -61,7 +61,7 @@
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "alchemy": "catalog:",
+    "alchemy": "^2.0.0-beta.88",
     "effect": "catalog:"
   },
   "alchemy": {
