@@ -13,6 +13,7 @@ export * from "./HogFunction.ts";
 export * from "./Insight.ts";
 export * from "./Project.ts";
 export * from "./ProjectSecretApiKey.ts";
+export * from "./ProjectTokens.ts";
 export * from "./Providers.ts";
 export * from "./ReverseProxy.ts";
 export * from "./Survey.ts";

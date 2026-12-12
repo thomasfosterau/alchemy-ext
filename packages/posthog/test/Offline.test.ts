@@ -2,6 +2,7 @@ import { expect } from "@alchemy.run/test";
 import * as Test from "@alchemy.run/test/Alchemy";
 import * as PostHog from "@thomasfosterau/alchemy-posthog";
 import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Redacted from "effect/Redacted";
 
 // Offline suite: runs the providers against an in-memory stand-in for the
@@ -51,10 +52,59 @@ const present = (name: string, row: Row): Row => {
   return out;
 };
 
+/** The project `PROJECT`, as its tokens endpoints show it. */
+const ORGANIZATION = "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+const projectRow = {
+  exists: true,
+  api_token: "phc_first",
+  secret_api_token: "phs_first" as string | null,
+  secret_api_token_backup: null as string | null,
+};
+const nextToken = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll("-", "")}`;
+
+/** The project and environment endpoints ProjectTokens calls, or `undefined`. */
+const projectTokens = (request: Request, url: URL): Response | undefined => {
+  const project = url.pathname.match(
+    /^\/api\/organizations\/([^/]+)\/projects\/(\d+)\/(reset_token\/)?$/,
+  );
+  const environment = url.pathname.match(
+    /^\/api\/projects\/(\d+)\/environments\/(\d+)\/(rotate_secret_token\/)?$/,
+  );
+  if (!project && !environment) return undefined;
+  const [, rawScope, id, action] = (project ?? environment)!;
+  const scope = decodeURIComponent(rawScope!);
+  const known = project
+    ? (scope === "@current" || scope === ORGANIZATION) && id === PROJECT
+    : scope === PROJECT && id === PROJECT;
+  if (!known || !projectRow.exists) return json({ detail: "Not found." }, 404);
+  if (request.method === "PATCH" && action) {
+    writes.push(`PATCH ${action.slice(0, -1)}`);
+    if (action === "reset_token/") projectRow.api_token = nextToken("phc");
+    else {
+      projectRow.secret_api_token_backup = projectRow.secret_api_token;
+      projectRow.secret_api_token = nextToken("phs");
+    }
+  } else if (request.method !== "GET" || action) {
+    return json({ detail: "Method not allowed." }, 405);
+  }
+  const { exists: _, ...tokens } = projectRow;
+  return json({
+    id: Number(PROJECT),
+    uuid: "0193a1b2-c3d4-7e5f-8a9b-000000000001",
+    organization: ORGANIZATION,
+    name: "Default project",
+    api_token: tokens.api_token,
+    // The project endpoints don't show the secret tokens; environments do.
+    ...(environment ? tokens : {}),
+  });
+};
+
 const server = Bun.serve({
   port: 0,
   async fetch(request) {
     const url = new URL(request.url);
+    const tokens = projectTokens(request, url);
+    if (tokens) return tokens;
     const match = url.pathname.match(/^\/api\/projects\/(\d+)\/([a-z_]+)\/(?:([^/]+)\/)?$/);
     if (!match || match[1] !== PROJECT) return json({ detail: "Not found." }, 404);
     const [, , name, id] = match;
@@ -342,5 +392,88 @@ test.provider.skipIf(live)(
       yield* stack.destroy();
       expect(collection("annotations").get(String(created.id))?.deleted).toBe(true);
     }),
+  { tags },
+);
+
+test.provider.skipIf(live)(
+  "project tokens: rotates only when a version goes up",
+  (stack) =>
+    Effect.gen(function* () {
+      yield* stack.destroy();
+      const deploy = (props: Omit<PostHog.ProjectTokensProps, "project">) =>
+        writesDuring(stack.deploy(PostHog.ProjectTokens("Tokens", { project: PROJECT, ...props })));
+
+      // The first deploy is a baseline, even with versions set.
+      const first = yield* deploy({ projectTokenVersion: 1, secretTokenVersion: 1 });
+      expect(first.writes).toEqual([]);
+      expect(first.result.organization).toEqual(ORGANIZATION);
+      expect(first.result.apiToken).toEqual("phc_first");
+      expect(Redacted.isRedacted(first.result.secretApiToken)).toBe(true);
+      expect(Redacted.value(first.result.secretApiToken!)).toEqual("phs_first");
+      expect(first.result.secretApiTokenBackup).toBeUndefined();
+
+      const same = yield* deploy({ projectTokenVersion: 1, secretTokenVersion: 1 });
+      expect(same.writes).toEqual([]);
+
+      const secret = yield* deploy({ projectTokenVersion: 1, secretTokenVersion: 2 });
+      expect(secret.writes).toEqual(["PATCH rotate_secret_token"]);
+      expect(Redacted.value(secret.result.secretApiToken!)).not.toEqual("phs_first");
+      expect(Redacted.isRedacted(secret.result.secretApiTokenBackup)).toBe(true);
+      expect(Redacted.value(secret.result.secretApiTokenBackup!)).toEqual("phs_first");
+      expect(secret.result.apiToken).toEqual("phc_first");
+
+      // Lowering a version rotates nothing.
+      const lowered = yield* deploy({ projectTokenVersion: 0, secretTokenVersion: 2 });
+      expect(lowered.writes).toEqual([]);
+
+      const project = yield* deploy({ projectTokenVersion: 3, secretTokenVersion: 2 });
+      expect(project.writes).toEqual(["PATCH reset_token"]);
+      expect(project.result.apiToken).not.toEqual("phc_first");
+      expect(project.result.apiToken).toMatch(/^phc_/);
+
+      // Removing the resource leaves the project and its tokens alone.
+      yield* stack.destroy();
+      expect(projectRow.exists).toBe(true);
+      expect(projectRow.api_token).toEqual(project.result.apiToken);
+    }),
+  { tags },
+);
+
+test.provider.skipIf(live)(
+  "project tokens: a missing project reads as undefined",
+  () =>
+    Effect.gen(function* () {
+      const provider = yield* PostHog.ProjectTokens.Provider;
+      const output: PostHog.ProjectTokensAttributes = {
+        project: PROJECT,
+        organization: ORGANIZATION,
+        apiToken: "phc_old",
+        secretApiToken: undefined,
+        secretApiTokenBackup: undefined,
+        projectTokenVersion: undefined,
+        secretTokenVersion: undefined,
+      };
+      const read = (attrs: PostHog.ProjectTokensAttributes) =>
+        provider.read!({
+          id: "Tokens",
+          fqn: "Tokens",
+          instanceId: "test",
+          olds: { project: attrs.project },
+          output: attrs,
+        });
+
+      expect((yield* read(output))?.apiToken).toMatch(/^phc_/);
+      expect(yield* read({ ...output, project: "404" })).toBeUndefined();
+      projectRow.exists = false;
+      try {
+        expect(yield* read(output)).toBeUndefined();
+      } finally {
+        projectRow.exists = true;
+      }
+    }).pipe(
+      Effect.provide(PostHog.ProjectTokensProvider()),
+      Effect.provide(PostHog.CredentialsFromEnv),
+      Effect.provide(FetchHttpClient.layer),
+    ),
   { tags },
 );
