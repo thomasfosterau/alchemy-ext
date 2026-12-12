@@ -1,6 +1,17 @@
 /**
  * Helpers the PostHog providers share. Not part of the public API.
  */
+import * as API from "@distilled.cloud/core/api";
+import * as S from "@distilled.cloud/core/schema-lite";
+import { PosthogServiceErrors } from "@distilled.cloud/posthog/Errors";
+import * as Org from "@distilled.cloud/posthog/organizations";
+import {
+  PosthogProtocol,
+  type PosthogOpContext,
+  type PosthogOpError,
+} from "@distilled.cloud/posthog/Protocol";
+import { Retry } from "@distilled.cloud/posthog/Retry";
+import * as T from "@distilled.cloud/posthog/Traits";
 import { deepEqual } from "alchemy/Diff";
 import { createPhysicalName } from "alchemy/PhysicalName";
 import * as Effect from "effect/Effect";
@@ -126,3 +137,124 @@ export const findOnly = <A, E, R>(
 /** A name from props, or a generated physical name. */
 export const nameOrPhysical = (name: string | undefined, id: string, instanceId: string) =>
   name ? Effect.succeed(name) : createPhysicalName({ id, instanceId });
+
+/*
+ * Project tokens. The Distilled PostHog SDK covers resetting a project's
+ * public token (`organizationsProjectsResetTokenPartialUpdate`), but has no
+ * operation that rotates the secret token, and its project schema leaves out
+ * `secret_api_token` and `secret_api_token_backup`. PostHog's API reference
+ * documents both only on the deprecated `/environments/` endpoints, which
+ * Distilled dropped in rc.15 along with the rest of them. These two
+ * operations fill that gap with Distilled's protocol, credentials, retry
+ * policy and error classes, so callers handle them like any generated
+ * operation. Replace them with Distilled operations once it has some.
+ *
+ * Since environments were folded into projects, a project's environment
+ * has the project's id, so `id` here is the project id.
+ */
+
+/** A project's secret tokens. PostHog shows both in full. */
+export interface SecretTokens {
+  readonly secret_api_token?: string | Redacted.Redacted<string> | null | undefined;
+  readonly secret_api_token_backup?: string | Redacted.Redacted<string> | null | undefined;
+}
+
+// Schema-lite constructors are untyped; the casts below give the operations
+// their types, as Distilled's generated modules do.
+const environmentRequest = (method: "GET" | "PATCH", path: string, identifier: string): S.Top =>
+  S.suspend(() =>
+    S.Struct({
+      project_id: S.String.pipe(T.Label()),
+      id: S.String.pipe(T.Label()),
+    }).pipe(
+      T.Http({
+        method,
+        uri: `/api/projects/{project_id}/environments/{id}/${path}`,
+        code: 200,
+      }),
+    ),
+  ).annotate({ identifier });
+
+// Only the token fields: the rest of the environment is ignored. Marking
+// them sensitive makes the SDK return them `Redacted`, and keeps them out of
+// parse errors.
+const secretTokens = (): S.Top =>
+  S.suspend(() =>
+    S.Struct({
+      secret_api_token: S.optional(S.NullOr(S.String).pipe(T.SensitiveValue({}))),
+      secret_api_token_backup: S.optional(S.NullOr(S.String).pipe(T.SensitiveValue({}))),
+    }),
+  ).annotate({ identifier: "ProjectSecretTokens" });
+
+const TELEMETRY = {
+  system: "posthog-api",
+  responseHeaders: [
+    { header: "x-request-id", name: "http.response.header.x-request-id", transform: "list" },
+    { header: "request-id", name: "http.response.header.request-id", transform: "list" },
+  ],
+  prefix: "PostHog",
+  service: "Environments",
+  labels: "posthog",
+  propagate: "w3c",
+} as const;
+
+interface EnvironmentRequest {
+  /** Project id. */
+  readonly project_id: string;
+  /** Environment id: the project id. */
+  readonly id: string;
+}
+
+type EnvironmentError = Org.BadRequest | Org.Forbidden | Org.NotFound | PosthogOpError;
+
+/**
+ * GET /api/projects/{project_id}/environments/{id}/, the project's secret
+ * tokens. Deprecated by PostHog; Distilled has no replacement.
+ */
+export const getSecretTokens: API.OperationMethod<
+  EnvironmentRequest,
+  SecretTokens,
+  EnvironmentError,
+  PosthogOpContext
+> = API.make(() => ({
+  input: environmentRequest(
+    "GET",
+    "",
+    "GetProjectSecretTokensRequest",
+  ) as S.Schema<EnvironmentRequest>,
+  output: secretTokens() as S.Schema<SecretTokens>,
+  errors: [Org.BadRequest, Org.Forbidden, Org.NotFound],
+  serviceErrors: PosthogServiceErrors,
+  protocol: PosthogProtocol,
+  retry: Retry,
+  telemetry: TELEMETRY,
+  span: "GetProjectSecretTokens",
+}));
+
+/**
+ * PATCH /api/projects/{project_id}/environments/{id}/rotate_secret_token/:
+ * makes a new secret token and keeps the old one as the backup until it is
+ * deleted in the UI. Deprecated by PostHog, which documents no other route
+ * for it; Distilled has no operation for it at all.
+ *
+ * Not retried: a retry after a lost response would rotate twice and drop
+ * the token callers still use from the backup.
+ */
+export const rotateSecretToken: API.OperationMethod<
+  EnvironmentRequest,
+  SecretTokens,
+  EnvironmentError,
+  PosthogOpContext
+> = API.make(() => ({
+  input: environmentRequest(
+    "PATCH",
+    "rotate_secret_token/",
+    "RotateProjectSecretTokenRequest",
+  ) as S.Schema<EnvironmentRequest>,
+  output: secretTokens() as S.Schema<SecretTokens>,
+  errors: [Org.BadRequest, Org.Forbidden, Org.NotFound],
+  serviceErrors: PosthogServiceErrors,
+  protocol: PosthogProtocol,
+  telemetry: TELEMETRY,
+  span: "RotateProjectSecretToken",
+}));

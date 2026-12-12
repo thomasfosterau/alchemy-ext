@@ -20,6 +20,7 @@ import { HogFunction, HogFunctionProvider } from "./HogFunction.ts";
 import { Insight, InsightProvider } from "./Insight.ts";
 import { Project, ProjectProvider } from "./Project.ts";
 import { ProjectSecretApiKey, ProjectSecretApiKeyProvider } from "./ProjectSecretApiKey.ts";
+import { ProjectTokens, ProjectTokensProvider } from "./ProjectTokens.ts";
 import { ReverseProxy, ReverseProxyProvider } from "./ReverseProxy.ts";
 import { Survey, SurveyProvider } from "./Survey.ts";
 import { WarehouseView, WarehouseViewProvider } from "./WarehouseView.ts";
@@ -50,6 +51,7 @@ export const providers = () =>
       Insight,
       Project,
       ProjectSecretApiKey,
+      ProjectTokens,
       ReverseProxy,
       Survey,
       WarehouseView,
@@ -70,6 +72,7 @@ export const providers = () =>
         InsightProvider(),
         ProjectProvider(),
         ProjectSecretApiKeyProvider(),
+        ProjectTokensProvider(),
         ReverseProxyProvider(),
         SurveyProvider(),
         WarehouseViewProvider(),

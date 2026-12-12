@@ -31,6 +31,7 @@ yield* PostHog.Insight("PageViews", {
 | **Project** | |
 | `PostHog.Project` | Defaults to the API key's current organization. Creating projects needs a plan with more than one project. |
 | `PostHog.ProjectSecretApiKey` | A project-scoped key for servers (endpoints, local flag evaluation). Its `value` is only known when the stack creates it. |
+| `PostHog.ProjectTokens` | Reads a project's public and secret API keys, and resets or rotates them when `projectTokenVersion` or `secretTokenVersion` goes up. Works on a `Project.lookup` too; it never creates or deletes a project. |
 | `PostHog.ReverseProxy` | Managed reverse proxy on your own subdomain. Point a CNAME at `targetCname`. |
 | **Feature flags and experiments** | |
 | `PostHog.FeatureFlag` | `conditions`, `variants` and `payloads` build the targeting; `filters` passes PostHog's raw shape. Deleting soft-deletes, as the UI does, and a later deploy with the same key restores the flag. |
@@ -69,4 +70,4 @@ To keep any of these when its resource is removed from the stack, pipe it throug
 - The early access feature partial update doesn't declare `payload`, which the API applies.
 - `ProjectSecretAPIKey.value` isn't marked sensitive (its `ai_credential` is), so the SDK returns it as a plain string.
 - Warehouse view renames need a two-step plan token (`rename_plan` then `rename`); the provider replaces the view instead.
-- The SDK has no `rotate_secret_token` operation and no `secret_api_token` on projects, so there is no resource for rotating a project's tokens yet.
+- The SDK has no `rotate_secret_token` operation and no `secret_api_token` on projects. PostHog documents both only on its deprecated `/environments/` endpoints, which the SDK dropped in rc.15, so `ProjectTokens` defines those two calls itself in `internal.ts` with the SDK's protocol and errors. Its project key reset uses the SDK's `organizationsProjectsResetTokenPartialUpdate`.
