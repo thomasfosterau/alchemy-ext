@@ -79,7 +79,7 @@ The npm side of the repository is itself managed with Alchemy and `@thomasfoster
 - an `NPM.PackageAccess` that requires 2FA to publish and refuses tokens that bypass it;
 - read-write `NPM.TeamPackageAccess` for the `alchemy-maintainers` team in the `thomasfosterau` organization.
 
-Deploying needs an npm token (`NPM_TOKEN`, or `alchemy profile edit`) and one-time passwords, which it asks for in the terminal or reads from `NPM_OTP`. State is kept locally in `infra/.alchemy`.
+Deploying needs an npm token (`NPM_TOKEN`, or `alchemy profile edit`) and one-time passwords, which it asks for in the terminal or reads from `NPM_OTP`. State is kept locally in `infra/.alchemy`, which is gitignored, so deploy from a machine that keeps it (or copy it somewhere safe after deploying).
 
 ```sh
 cd infra
@@ -87,7 +87,7 @@ pnpm run plan     # alchemy plan
 pnpm run deploy   # alchemy deploy
 ```
 
-npm only accepts a trusted publisher for a package that already exists, so a new package is published once by hand before deploying: `vp run -r build`, then `pnpm -r publish --access public` from the root, which publishes each package whose version is not on npm yet and asks for a one-time password. After that, bump the version and run the **Release** workflow; it publishes each package whose version isn't on npm yet.
+npm only accepts a trusted publisher for a package that already exists, so a new package is published once by hand before deploying: `vp run -r build`, then `pnpm -r publish --access public --publish-branch trunk` from the root, which publishes each package whose version is not on npm yet and asks for a one-time password. After that, bump the version and run the **Release** workflow; it publishes each package whose version isn't on npm yet.
 
 ## License
 
