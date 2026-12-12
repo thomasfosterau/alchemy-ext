@@ -1,0 +1,47 @@
+name: Release
+
+# Publishes every package in packages/ whose version isn't on npm yet, with
+# npm trusted publishing (OIDC): no npm token is stored in this repository.
+# The trusted publishers are managed by infra/alchemy.run.ts, and name this
+# workflow file and the `npm` environment, so keep those in step.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: release
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          # Trusted publishing needs npm 11.5.1 or later, which Node 24 ships.
+          node-version: "24"
+      - run: vp run -r build
+      - name: Publish new versions
+        run: |
+          set -euo pipefail
+          npm --version
+          for dir in packages/*/; do
+            name=$(node -p "require('./${dir}package.json').name")
+            version=$(node -p "require('./${dir}package.json').version")
+            private=$(node -p "Boolean(require('./${dir}package.json').private)")
+            if [ "$private" = "true" ]; then continue; fi
+            if npm view "${name}@${version}" version >/dev/null 2>&1; then
+              echo "${name}@${version} is already published"
+              continue
+            fi
+            out="$RUNNER_TEMP/pack/$(basename "$dir")"
+            mkdir -p "$out"
+            # pnpm resolves catalog: versions and applies publishConfig.
+            (cd "$dir" && vp pm pack --pack-destination "$out")
+            npm publish "$out"/*.tgz --access public
+          done

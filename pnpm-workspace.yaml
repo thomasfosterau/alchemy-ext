@@ -1,5 +1,6 @@
 packages:
   - packages/*
+  - infra
 
 # Versions track upstream Alchemy's catalog so the packages can move into
 # alchemy-run/alchemy with no dependency changes.
@@ -9,11 +10,14 @@ catalog:
   "@distilled.cloud/npm": "1.0.0-rc.23"
   "@distilled.cloud/posthog": "1.0.0-rc.23"
   "@distilled.cloud/sentry": "1.0.0-rc.23"
+  "@effect/platform-node": "~4.2.0"
   "@types/bun": "1.4.3"
   "@types/semver": "^7.7.1"
   alchemy: "2.0.0-beta.88"
   effect: "~4.2.0"
-  oxfmt: "^0.79.0"
-  oxlint: "^1.94.0"
   semver: "^7.7.2"
   typescript: "^7.0.2"
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vite-plus: 1.10.0
+overrides:
+  vite@*: "catalog:"

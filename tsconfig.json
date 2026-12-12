@@ -3,6 +3,8 @@
   "references": [
     { "path": "./packages/posthog" },
     { "path": "./packages/sentry" },
-    { "path": "./packages/npm" }
+    { "path": "./packages/npm" },
+    { "path": "./tsconfig.test.json" },
+    { "path": "./infra" }
   ]
 }
