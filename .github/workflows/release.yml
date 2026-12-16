@@ -4,44 +4,137 @@ name: Release
 # npm trusted publishing (OIDC): no npm token is stored in this repository.
 # The trusted publishers are managed by infra/alchemy.run.ts, and name this
 # workflow file and the `npm` environment, so keep those in step.
+#
+# `build` installs, builds and packs with no write access and no OIDC token;
+# `publish` holds `id-token: write` and only checks and publishes the
+# tarballs `build` packed. Both run only from trunk.
 
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
-  id-token: write
+permissions: {}
 
 concurrency:
   group: release
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
+    name: Build and pack
+    if: github.repository == 'thomasfosterau/alchemy-ext' && github.ref == 'refs/heads/trunk'
     runs-on: ubuntu-latest
-    environment: npm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      count: ${{ steps.pack.outputs.count }}
+      sums: ${{ steps.pack.outputs.sums }}
+    env:
+      # Stop pnpm re-installing (with lifecycle scripts) mid-job when a manifest looks newer than node_modules.
+      pnpm_config_verify_deps_before_run: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Trusted publishing needs npm 11.5.1 or later, which Node 24 ships.
+          persist-credentials: false
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74 # v1.23.0
+        with:
+          version-file: pnpm-workspace.yaml
           node-version: "24"
-      - run: vp run -r build
-      - name: Publish new versions
+          cache: false
+          # No dependency lifecycle scripts in release jobs.
+          run-install: |
+            - args: ["--frozen-lockfile", "--ignore-scripts"]
+      - name: Build
+        run: vp run -r build
+      - name: Pack new versions
+        id: pack
         run: |
           set -euo pipefail
-          npm --version
+          out="$RUNNER_TEMP/release"
+          mkdir -p "$out"
           for dir in packages/*/; do
-            name=$(node -p "require('./${dir}package.json').name")
-            version=$(node -p "require('./${dir}package.json').version")
-            private=$(node -p "Boolean(require('./${dir}package.json').private)")
+            name=$(jq -r .name "${dir}package.json")
+            version=$(jq -r .version "${dir}package.json")
+            private=$(jq -r '.private // false' "${dir}package.json")
             if [ "$private" = "true" ]; then continue; fi
             if npm view "${name}@${version}" version >/dev/null 2>&1; then
               echo "${name}@${version} is already published"
               continue
             fi
-            out="$RUNNER_TEMP/pack/$(basename "$dir")"
-            mkdir -p "$out"
             # pnpm resolves catalog: versions and applies publishConfig.
             (cd "$dir" && vp pm pack --pack-destination "$out")
-            npm publish "$out"/*.tgz --access public
+          done
+          cd "$out"
+          shopt -s nullglob
+          tarballs=(*.tgz)
+          echo "count=${#tarballs[@]}" >> "$GITHUB_OUTPUT"
+          {
+            echo "sums<<EOF"
+            if [ "${#tarballs[@]}" -gt 0 ]; then sha256sum "${tarballs[@]}"; fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.pack.outputs.count != '0'
+        with:
+          name: release
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish to npm
+    needs: build
+    if: github.ref == 'refs/heads/trunk' && needs.build.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SUMS: ${{ needs.build.outputs.sums }}
+    steps:
+      # Only what Setup Vite+ reads its version from: nothing here installs or builds.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            package.json
+            pnpm-workspace.yaml
+          sparse-checkout-cone-mode: false
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74 # v1.23.0
+        with:
+          version-file: pnpm-workspace.yaml
+          # Trusted publishing needs npm 11.5.1 or later, which Node 24 ships.
+          node-version: "24"
+          cache: false
+          run-install: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: Verify the tarballs
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release"
+          printf '%s\n' "$SUMS" | sha256sum --check --strict
+          expected=$(printf '%s\n' "$SUMS" | awk '{ print $2 }' | sort)
+          actual=$(find . -mindepth 1 -printf '%P\n' | sort)
+          if [ "$expected" != "$actual" ]; then
+            echo "::error::the artifact holds files the build didn't pack"
+            diff <(echo "$expected") <(echo "$actual") || true
+            exit 1
+          fi
+          for tarball in *.tgz; do
+            name=$(tar -xzOf "$tarball" package/package.json | jq -r .name)
+            [[ "$name" =~ ^@thomasfosterau/alchemy-[a-z0-9-]+$ ]] || { echo "::error::$tarball holds $name"; exit 1; }
+          done
+      - name: Publish the tarballs
+        run: |
+          set -euo pipefail
+          npm --version
+          for tarball in "$RUNNER_TEMP"/release/*.tgz; do
+            npm publish "$tarball" --access public --ignore-scripts
           done
