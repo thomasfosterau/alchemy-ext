@@ -52,6 +52,10 @@ yield* PostHog.Insight("PageViews", {
 
 Resources whose names PostHog doesn't keep unique (cohorts, insights, dashboards, functions, exports, early access features) are adopted by name only when exactly one matches. Actions, cohorts, insights, dashboards, annotations, experiments and functions are soft-deleted, as the UI does; the rest are deleted. PostHog never returns secret function inputs or destination credentials, so the provider re-sends them only when their values in props change.
 
+### Secrets in props
+
+Alchemy keeps a resource's props in state, and encrypts only `Redacted` values there (with `StateEncryption`). Pass secret `HogFunction` inputs as `Redacted`, and a `BatchExport`'s inline credentials as `Redacted` values in `credentials` rather than in `destination.config`; better still, use a PostHog integration (`integration_id`). The providers reveal them only to build a request. To tell whether a hidden value changed, each resource records an HMAC-SHA256 of every value it sent (`inputDigests`, `destinationDigests`), keyed by the PostHog API key, so state never needs the value itself. A deploy with a different API key, or the first deploy of state written before 0.3.0, re-sends the hidden values once.
+
 To keep any of these when its resource is removed from the stack, pipe it through `RemovalPolicy.retain()`.
 
 ## Credentials

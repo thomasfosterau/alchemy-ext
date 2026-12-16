@@ -87,7 +87,7 @@ pnpm run plan     # alchemy plan
 pnpm run deploy   # alchemy deploy
 ```
 
-npm only accepts a trusted publisher for a package that already exists, so a new package is published once by hand before deploying: `vp run -r build`, then `pnpm -r publish --access public --publish-branch trunk` from the root, which publishes each package whose version is not on npm yet and asks for a one-time password. After that, bump the version and run the **Release** workflow; it publishes each package whose version isn't on npm yet.
+npm only accepts a trusted publisher for a package that already exists, so a new package is published once by hand before deploying: `vp run -r build`, then `pnpm -r publish --access public --publish-branch trunk` from the root, which publishes each package whose version is not on npm yet and asks for a one-time password. After that, bump the version and run the **Release** workflow from `trunk` (it refuses any other branch); it builds and packs each package whose version isn't on npm yet in one job, and publishes those tarballs with the OIDC token in another.
 
 ## License
 
