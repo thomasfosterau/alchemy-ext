@@ -244,20 +244,65 @@ test.provider.skipIf(live)(
           { key: "url", type: "string" as const, label: "URL" },
           { key: "token", type: "string" as const, label: "Token", secret: true },
         ],
-        inputs: { url: "https://example.com", token },
+        inputs: { url: "https://example.com", token: Redacted.make(token) },
       });
       const created = yield* stack.deploy(PostHog.HogFunction("Fn", props("one")));
       expect(created.type).toEqual("destination");
+      // PostHog gets the revealed value; the attributes keep only a digest.
+      const row = () => collection("hog_functions").get(created.id)!;
+      expect((row().inputs as Record<string, unknown>).token).toEqual({ value: "one" });
+      expect(Object.keys(created.inputDigests ?? {}).sort()).toEqual(["token", "url"]);
+      expect(JSON.stringify(created.inputDigests)).not.toContain("one");
 
       const same = yield* writesDuring(stack.deploy(PostHog.HogFunction("Fn", props("one"))));
       expect(same.writes).toEqual([]);
 
       const rotated = yield* writesDuring(stack.deploy(PostHog.HogFunction("Fn", props("two"))));
       expect(rotated.writes).toEqual([`PATCH hog_functions/${created.id}`]);
+      expect((row().inputs as Record<string, unknown>).token).toEqual({ value: "two" });
+      expect(rotated.result.inputDigests?.token).not.toEqual(created.inputDigests?.token);
+      expect(rotated.result.inputDigests?.url).toEqual(created.inputDigests?.url);
 
       yield* stack.destroy();
       expect(collection("hog_functions").get(created.id)?.deleted).toBe(true);
     }),
+  { tags },
+);
+
+test.provider.skipIf(live)(
+  "hog function: without a recorded digest, a hidden input is re-sent once",
+  () =>
+    Effect.gen(function* () {
+      const provider = yield* PostHog.HogFunction.Provider;
+      const news = {
+        project: PROJECT,
+        name: "Upgraded",
+        hog: "return event",
+        inputsSchema: [{ key: "token", type: "string" as const, label: "Token", secret: true }],
+        inputs: { token: Redacted.make("kept") },
+      };
+      const reconcile = (output: PostHog.HogFunctionAttributes | undefined) =>
+        writesDuring(
+          provider.reconcile({
+            id: "Upgraded",
+            fqn: "Upgraded",
+            instanceId: "test",
+            news,
+            olds: undefined,
+            output,
+          } as unknown as Parameters<typeof provider.reconcile>[0]),
+        );
+      const created = yield* reconcile(undefined);
+      // State written before digests existed: one re-send, then none.
+      const upgraded = yield* reconcile({ ...created.result, inputDigests: undefined });
+      expect(upgraded.writes).toEqual([`PATCH hog_functions/${created.result.id}`]);
+      const settled = yield* reconcile(upgraded.result);
+      expect(settled.writes).toEqual([]);
+    }).pipe(
+      Effect.provide(PostHog.HogFunctionProvider()),
+      Effect.provide(PostHog.CredentialsFromEnv),
+      Effect.provide(FetchHttpClient.layer),
+    ),
   { tags },
 );
 
@@ -297,18 +342,21 @@ test.provider.skipIf(live)(
         name: "Events to S3",
         interval: "hour" as const,
         destination: {
-          type: "S3",
-          config: {
-            bucket_name: "exports",
-            region: "eu-west-1",
-            prefix: "events/",
-            aws_access_key_id: "AKIA",
-            aws_secret_access_key: secret,
-          },
-        } as unknown as PostHog.BatchExportDestination,
+          type: "AwsS3" as const,
+          integration_id: 1,
+          config: { bucket_name: "exports", region: "eu-west-1", prefix: "events/" },
+        },
+        credentials: {
+          aws_access_key_id: Redacted.make("AKIA"),
+          aws_secret_access_key: Redacted.make(secret),
+        },
       });
       const created = yield* stack.deploy(PostHog.BatchExport("Export", props("one")));
-      expect(created.destinationType).toEqual("S3");
+      expect(created.destinationType).toEqual("AwsS3");
+      const config = () =>
+        (collection("batch_exports").get(created.id)!.destination as { config: object }).config;
+      expect(config()).toMatchObject({ bucket_name: "exports", aws_secret_access_key: "one" });
+      expect(JSON.stringify(created.destinationDigests)).not.toContain("one");
 
       const same = yield* writesDuring(stack.deploy(PostHog.BatchExport("Export", props("one"))));
       expect(same.writes).toEqual([]);
@@ -317,6 +365,7 @@ test.provider.skipIf(live)(
         stack.deploy(PostHog.BatchExport("Export", props("two"))),
       );
       expect(rotated.writes).toEqual([`PATCH batch_exports/${created.id}`]);
+      expect(config()).toMatchObject({ aws_secret_access_key: "two" });
 
       yield* stack.destroy();
       expect(collection("batch_exports").has(created.id)).toBe(false);

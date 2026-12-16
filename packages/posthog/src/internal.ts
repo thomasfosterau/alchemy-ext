@@ -3,6 +3,7 @@
  */
 import * as API from "@distilled.cloud/core/api";
 import * as S from "@distilled.cloud/core/schema-lite";
+import { Credentials } from "@distilled.cloud/posthog/Credentials";
 import { PosthogServiceErrors } from "@distilled.cloud/posthog/Errors";
 import * as Org from "@distilled.cloud/posthog/organizations";
 import {
@@ -12,9 +13,12 @@ import {
 } from "@distilled.cloud/posthog/Protocol";
 import { Retry } from "@distilled.cloud/posthog/Retry";
 import * as T from "@distilled.cloud/posthog/Traits";
-import { deepEqual } from "alchemy/Diff";
 import { createPhysicalName } from "alchemy/PhysicalName";
+import * as Mac from "effect/crypto/Mac";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as Hex from "effect/encoding/Hex";
+import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 
 /**
@@ -44,15 +48,73 @@ export const isSubset = (desired: unknown, observed: unknown): boolean => {
 };
 
 /**
+ * HMAC-SHA256 digests of the values in a map PostHog may hide (destination
+ * credentials, secret function inputs), by key. A resource keeps the digests
+ * of what it last sent in its attributes, so it can tell whether a hidden
+ * value changed without keeping the value itself in state.
+ */
+export type ValueDigests = Record<string, string>;
+
+/** `record` with each `Redacted` value replaced by what it holds. */
+export const revealValues = (
+  record: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined =>
+  record === undefined
+    ? undefined
+    : Object.fromEntries(
+        Object.entries(record).map(([key, value]) => [
+          key,
+          Redacted.isRedacted(value) ? Redacted.value(value) : value,
+        ]),
+      );
+
+const encoder = new TextEncoder();
+
+const MacLive = Mac.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto));
+
+/**
+ * Builds the function that digests a map's values. The HMAC key is the
+ * PostHog API key the providers use, which never enters state, so a digest
+ * in state can't be checked against guessed values. Values are digested
+ * revealed; `scope` names the resource type, so equal values elsewhere
+ * digest differently. A deploy with a different API key sees every hidden
+ * value as changed and re-sends them once.
+ */
+export const makeDigestValues = Effect.gen(function* () {
+  const credentials = yield* Credentials;
+  return (scope: string, values: Record<string, unknown> | undefined) =>
+    Effect.gen(function* () {
+      if (values === undefined) return undefined;
+      const { apiKey } = yield* credentials;
+      const mac = yield* Mac.Mac;
+      const key = yield* Mac.key(Mac.hmacSha256, encoder.encode(Redacted.value(apiKey)));
+      const digests: ValueDigests = {};
+      for (const [field, value] of Object.entries(revealValues(values)!)) {
+        if (value === undefined) continue;
+        const tag = yield* mac.sign(
+          key,
+          encoder.encode(
+            `alchemy-posthog\u0000${scope}\u0000${field}\u0000${JSON.stringify(value)}`,
+          ),
+        );
+        digests[field] = Hex.encode(tag);
+      }
+      return digests;
+    }).pipe(Effect.provide(MacLive));
+});
+
+/**
  * Like {@link isSubset} for a map PostHog may hide values of (destination
  * credentials, secret function inputs). A key PostHog leaves out, or shows
  * as `{ secret: true }`, can't be compared with what is stored: it counts
- * as in sync when the desired value is the one the last deploy sent.
+ * as in sync when the desired value's digest is the one the last deploy
+ * recorded. `desired` holds revealed values.
  */
 export const matchesWithSecrets = (
   desired: Record<string, unknown> | undefined,
   observed: unknown,
-  previous: Record<string, unknown> | undefined,
+  desiredDigests: ValueDigests | undefined,
+  previousDigests: ValueDigests | undefined,
 ): boolean => {
   if (desired === undefined) return true;
   const seen = (observed ?? {}) as Record<string, unknown>;
@@ -65,7 +127,9 @@ export const matchesWithSecrets = (
         typeof actual === "object" &&
         (actual as Record<string, unknown>).secret === true &&
         !("value" in (actual as Record<string, unknown>)));
-    return hidden ? deepEqual(value, previous?.[key]) : isSubset(value, actual);
+    if (!hidden) return isSubset(value, actual);
+    const previous = previousDigests?.[key];
+    return previous !== undefined && previous === desiredDigests?.[key];
   });
 };
 

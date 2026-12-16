@@ -5,12 +5,23 @@ import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import { findOnly, isSubset, matchesWithSecrets, nameOrPhysical } from "./internal.ts";
+import * as Redacted from "effect/Redacted";
+import {
+  findOnly,
+  isSubset,
+  makeDigestValues,
+  matchesWithSecrets,
+  nameOrPhysical,
+  revealValues,
+  type ValueDigests,
+} from "./internal.ts";
 import type { Providers } from "./Providers.ts";
 
 /**
- * Where the export writes, e.g. `{ type: "S3", config: { bucket_name, ... } }`.
- * Credentials in `config` are write-only: PostHog never returns them.
+ * Where the export writes, e.g. `{ type: "AwsS3", integration_id, config: { bucket_name, ... } }`.
+ * The credentials belong in the integration, or in
+ * {@link BatchExportProps.credentials}; never in `config`, which is kept in
+ * Alchemy state as it is.
  */
 export type BatchExportDestination = Batch.BatchExportDestinationRequest;
 
@@ -31,6 +42,19 @@ export interface BatchExportProps {
   name?: string;
   /** Destination type and its configuration. */
   destination: BatchExportDestination;
+  /**
+   * Write-only credentials sent in the destination's `config`, for a
+   * destination that takes them inline rather than from an integration,
+   * e.g. `{ aws_secret_access_key: Redacted.make(key) }`.
+   *
+   * They are `Redacted` because props are kept in Alchemy state, and only
+   * `Redacted` values are encrypted there when the state store has
+   * `StateEncryption`. The provider reveals them only to build the request.
+   * PostHog never returns them, so the provider re-sends the destination
+   * only when one changes, which it tells from
+   * {@link BatchExportAttributes.destinationDigests}.
+   */
+  credentials?: Record<string, Redacted.Redacted<string>>;
   /** How often the export runs, e.g. `hour` or `day`. */
   interval: BatchExportInterval;
   /**
@@ -68,6 +92,12 @@ export interface BatchExportAttributes {
   destinationType: string | undefined;
   /** Whether the export is paused. */
   paused: boolean;
+  /**
+   * HMAC-SHA256 of each destination `config` value and credential last
+   * sent, keyed by the PostHog API key, so a hidden credential's change
+   * shows without keeping it in state.
+   */
+  destinationDigests: ValueDigests | undefined;
 }
 
 export type BatchExport = Resource<
@@ -89,7 +119,8 @@ export class BatchExportUnexpectedResponse extends Data.TaggedError(
  * Postgres, Redshift, Databricks, Azure Blob) on a schedule.
  *
  * PostHog never returns destination credentials, so the provider re-sends
- * the destination only when a credential's value in props changes.
+ * the destination only when a credential's value in props changes. Pass
+ * inline credentials as `Redacted` in {@link BatchExportProps.credentials}.
  * Deleting the resource deletes the export; data already exported stays.
  * @see https://posthog.com/docs/cdp/batch-exports
  *
@@ -117,7 +148,11 @@ export class BatchExportUnexpectedResponse extends Data.TaggedError(
  */
 export const BatchExport = Resource<BatchExport>("PostHog.BatchExport");
 
-const toAttrs = Effect.fn(function* (project: string, exp: Batch.BatchExportOutput) {
+const toAttrs = Effect.fn(function* (
+  project: string,
+  exp: Batch.BatchExportOutput,
+  destinationDigests: ValueDigests | undefined,
+) {
   if (exp.id === undefined) {
     return yield* new BatchExportUnexpectedResponse({
       message: `PostHog returned a batch export without an id in project ${project}`,
@@ -129,28 +164,43 @@ const toAttrs = Effect.fn(function* (project: string, exp: Batch.BatchExportOutp
     name: exp.name ?? "",
     destinationType: exp.destination?.type,
     paused: exp.paused ?? false,
+    destinationDigests,
   } satisfies BatchExportAttributes;
 });
+
+/**
+ * The destination as PostHog takes it: `credentials` merged into `config`,
+ * and every `Redacted` value in `config` revealed.
+ */
+const toDestination = (props: BatchExportProps): BatchExportDestination => {
+  const { config, ...rest } = props.destination as unknown as {
+    config?: Record<string, unknown>;
+  };
+  const merged = props.credentials === undefined ? config : { ...config, ...props.credentials };
+  return {
+    ...rest,
+    ...(merged !== undefined ? { config: revealValues(merged) } : {}),
+  } as unknown as BatchExportDestination;
+};
+
+const configOf = (destination: BatchExportDestination) =>
+  (destination as unknown as { config?: Record<string, unknown> }).config;
 
 /** A destination's `integration_id` reads back as `integration`. */
 const destinationInSync = (
   desired: BatchExportDestination,
   observed: Batch.BatchExportDestinationOutput | undefined,
-  previous: BatchExportDestination | undefined,
+  desiredDigests: ValueDigests | undefined,
+  previousDigests: ValueDigests | undefined,
 ) => {
-  const { type, config, ...rest } = desired as unknown as {
+  const { type, integration_id } = desired as unknown as {
     type: string;
-    config: Record<string, unknown>;
     integration_id?: number;
   };
   return (
     observed?.type === type &&
-    (rest.integration_id === undefined || observed.integration === rest.integration_id) &&
-    matchesWithSecrets(
-      config,
-      observed.config,
-      (previous as { config?: Record<string, unknown> } | undefined)?.config,
-    )
+    (integration_id === undefined || observed.integration === integration_id) &&
+    matchesWithSecrets(configOf(desired), observed.config, desiredDigests, previousDigests)
   );
 };
 
@@ -163,6 +213,7 @@ export const BatchExportProvider = () =>
       const list = yield* Batch.listBatchExports;
       const patch = yield* Batch.updateBatchExportsPartial;
       const del = yield* Batch.batchExportsDestroy;
+      const digestValues = yield* makeDigestValues;
 
       const getById = (project: string, id: string) =>
         get({ project_id: project, id }).pipe(Effect.catchTag("NotFound", () => Effect.undefined));
@@ -199,7 +250,7 @@ export const BatchExportProvider = () =>
         read: Effect.fn(function* ({ id, instanceId, olds, output, previous }) {
           if (output) {
             const exp = yield* getById(output.project, output.id);
-            return exp ? yield* toAttrs(output.project, exp) : undefined;
+            return exp ? yield* toAttrs(output.project, exp, output.destinationDigests) : undefined;
           }
           if (!olds) return undefined;
           const project = String(olds.project);
@@ -208,11 +259,17 @@ export const BatchExportProvider = () =>
             yield* nameOrPhysical(olds.name, id, instanceId),
           );
           if (!match) return undefined;
-          return unownedUnlessPrevious(yield* toAttrs(project, match), previous, "id");
+          // Adopted: nothing records what its hidden credentials hold.
+          return unownedUnlessPrevious(yield* toAttrs(project, match, undefined), previous, "id");
         }),
-        reconcile: Effect.fn(function* ({ id, instanceId, news, olds, output }) {
+        reconcile: Effect.fn(function* ({ id, instanceId, news, output }) {
           const project = String(news.project);
           const body = desiredBody(yield* nameOrPhysical(news.name, id, instanceId), news);
+          const destination = toDestination(news);
+          const destinationDigests = yield* digestValues(
+            "BatchExport.destination.config",
+            configOf(destination),
+          );
 
           // Observe — by id in state, then by name (a lost state write).
           let exp =
@@ -224,26 +281,28 @@ export const BatchExportProvider = () =>
           if (!exp) {
             return yield* toAttrs(
               project,
-              yield* create({ project_id: project, destination: news.destination, ...body }),
+              yield* create({ project_id: project, destination, ...body }),
+              destinationDigests,
             );
           }
 
           // Sync — the destination only when it (or a hidden credential) changed.
           const destinationChanged = !destinationInSync(
-            news.destination,
+            destination,
             exp.destination,
-            olds?.destination,
+            destinationDigests,
+            output?.destinationDigests,
           );
           if (destinationChanged || !isSubset(body, exp)) {
-            const current = yield* toAttrs(project, exp);
+            const current = yield* toAttrs(project, exp, destinationDigests);
             exp = yield* patch({
               project_id: project,
               id: current.id,
               ...body,
-              ...(destinationChanged ? { destination: news.destination } : {}),
+              ...(destinationChanged ? { destination } : {}),
             });
           }
-          return yield* toAttrs(project, exp);
+          return yield* toAttrs(project, exp, destinationDigests);
         }),
         delete: Effect.fn(function* ({ output }) {
           yield* del({ project_id: output.project, id: output.id }).pipe(

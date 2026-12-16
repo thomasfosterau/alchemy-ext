@@ -5,7 +5,15 @@ import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import { findOnly, isSubset, matchesWithSecrets, nameOrPhysical } from "./internal.ts";
+import {
+  findOnly,
+  isSubset,
+  makeDigestValues,
+  matchesWithSecrets,
+  nameOrPhysical,
+  revealValues,
+  type ValueDigests,
+} from "./internal.ts";
 import type { Providers } from "./Providers.ts";
 
 /** What kind of function it is. */
@@ -54,10 +62,15 @@ export interface HogFunctionProps {
   /** Inputs the code reads. Required without a {@link templateId}. */
   inputsSchema?: HogFunctionInputSchema[];
   /**
-   * Input values by key, e.g. `{ url: "https://...", token: secret }`.
-   * Strings may use `{event.properties.x}` templating. PostHog hides
-   * secret inputs after saving, so the provider re-sends one only when its
-   * value here changes.
+   * Input values by key, e.g. `{ url: "https://...", token: Redacted.make(token) }`.
+   * Strings may use `{event.properties.x}` templating.
+   *
+   * Pass secret inputs (API tokens, webhook secrets) as `Redacted`: props
+   * are kept in Alchemy state, and only `Redacted` values are encrypted
+   * there when the state store has `StateEncryption`. The provider reveals
+   * them only to build the request. PostHog hides secret inputs after
+   * saving, so the provider re-sends one only when its value here changes,
+   * which it tells from {@link HogFunctionAttributes.inputDigests}.
    */
   inputs?: Record<string, unknown>;
   /** Which events trigger the function. */
@@ -87,6 +100,11 @@ export interface HogFunctionAttributes {
   type: string;
   /** Whether the function runs. */
   enabled: boolean;
+  /**
+   * HMAC-SHA256 of each input value last sent, keyed by the PostHog API
+   * key, so a hidden secret's change shows without keeping it in state.
+   */
+  inputDigests: ValueDigests | undefined;
 }
 
 export type HogFunction = Resource<
@@ -161,7 +179,11 @@ export class HogFunctionUnexpectedResponse extends Data.TaggedError(
  */
 export const HogFunction = Resource<HogFunction>("PostHog.HogFunction");
 
-const toAttrs = Effect.fn(function* (project: string, fn: Hog.HogFunctionOutput) {
+const toAttrs = Effect.fn(function* (
+  project: string,
+  fn: Hog.HogFunctionOutput,
+  inputDigests: ValueDigests | undefined,
+) {
   if (fn.id === undefined) {
     return yield* new HogFunctionUnexpectedResponse({
       message: `PostHog returned a hog function without an id in project ${project}`,
@@ -173,13 +195,17 @@ const toAttrs = Effect.fn(function* (project: string, fn: Hog.HogFunctionOutput)
     name: fn.name ?? "",
     type: fn.type ?? "destination",
     enabled: fn.enabled ?? false,
+    inputDigests,
   } satisfies HogFunctionAttributes;
 });
 
-const toInputs = (inputs: Record<string, unknown> | undefined) =>
-  inputs === undefined
+/** Inputs as PostHog takes them, `Redacted` values revealed. */
+const toInputs = (inputs: Record<string, unknown> | undefined) => {
+  const revealed = revealValues(inputs);
+  return revealed === undefined
     ? undefined
-    : Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key, { value }]));
+    : Object.fromEntries(Object.entries(revealed).map(([key, value]) => [key, { value }]));
+};
 
 export const HogFunctionProvider = () =>
   Provider.effect(
@@ -189,6 +215,7 @@ export const HogFunctionProvider = () =>
       const get = yield* Hog.getHogFunction;
       const list = yield* Hog.listHogFunctions;
       const patch = yield* Hog.updateHogFunctionsPartial;
+      const digestValues = yield* makeDigestValues;
 
       // A deleted function reads as NotFound.
       const getById = (project: string, id: string) =>
@@ -234,7 +261,7 @@ export const HogFunctionProvider = () =>
         read: Effect.fn(function* ({ id, instanceId, olds, output, previous }) {
           if (output) {
             const fn = yield* getById(output.project, output.id);
-            return fn ? yield* toAttrs(output.project, fn) : undefined;
+            return fn ? yield* toAttrs(output.project, fn, output.inputDigests) : undefined;
           }
           if (!olds) return undefined;
           const project = String(olds.project);
@@ -244,13 +271,15 @@ export const HogFunctionProvider = () =>
             yield* nameOrPhysical(olds.name, id, instanceId),
           );
           if (!match) return undefined;
-          return unownedUnlessPrevious(yield* toAttrs(project, match), previous, "id");
+          // Adopted: nothing records what its hidden inputs hold.
+          return unownedUnlessPrevious(yield* toAttrs(project, match, undefined), previous, "id");
         }),
-        reconcile: Effect.fn(function* ({ id, instanceId, news, olds, output }) {
+        reconcile: Effect.fn(function* ({ id, instanceId, news, output }) {
           const project = String(news.project);
           const type = news.type ?? "destination";
           const body = desiredBody(yield* nameOrPhysical(news.name, id, instanceId), news);
           const inputs = toInputs(news.inputs);
+          const inputDigests = yield* digestValues("HogFunction.inputs", inputs);
 
           // Observe — by id in state, then by name (a lost state write).
           let fn =
@@ -269,13 +298,19 @@ export const HogFunctionProvider = () =>
                 ...body,
                 ...(inputs !== undefined ? { inputs } : {}),
               }),
+              inputDigests,
             );
           }
 
           // Sync — PATCH when a field or a (possibly hidden) input differs.
-          const inputsInSync = matchesWithSecrets(inputs, fn.inputs, toInputs(olds?.inputs));
+          const inputsInSync = matchesWithSecrets(
+            inputs,
+            fn.inputs,
+            inputDigests,
+            output?.inputDigests,
+          );
           if (!isSubset(body, fn) || !inputsInSync) {
-            const current = yield* toAttrs(project, fn);
+            const current = yield* toAttrs(project, fn, inputDigests);
             fn = yield* patch({
               project_id: project,
               id: current.id,
@@ -283,7 +318,7 @@ export const HogFunctionProvider = () =>
               ...(inputs !== undefined ? { inputs } : {}),
             });
           }
-          return yield* toAttrs(project, fn);
+          return yield* toAttrs(project, fn, inputDigests);
         }),
         delete: Effect.fn(function* ({ output }) {
           // PostHog forbids hard deletes of functions: soft-delete like the UI.
@@ -293,7 +328,7 @@ export const HogFunctionProvider = () =>
         }),
         lookup: Effect.fn(function* ({ project, id }) {
           const fn = yield* getById(String(project), id);
-          return fn ? yield* toAttrs(String(project), fn) : undefined;
+          return fn ? yield* toAttrs(String(project), fn, undefined) : undefined;
         }),
       };
     }),
