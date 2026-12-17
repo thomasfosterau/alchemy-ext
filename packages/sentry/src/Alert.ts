@@ -197,11 +197,7 @@ export const AlertProvider = () =>
           if (!olds) return undefined;
           const found = yield* findByName(olds.organization, olds.name ?? id);
           if (!found) return undefined;
-          return unownedUnlessPrevious(
-            toAttrs(olds.organization, found as WorkflowResponse),
-            previous,
-            "id",
-          );
+          return unownedUnlessPrevious(toAttrs(olds.organization, found), previous, "id");
         }),
         reconcile: Effect.fn(function* ({ id, news, output }) {
           const organization = news.organization;

@@ -63,7 +63,7 @@ describe("Registry", () => {
       expect(packument._rev).toBe("3-abc");
       expect(packument["dist-tags"]).toEqual({ latest: "1.0.0" });
 
-      packument.versions!["1.0.0"]!.deprecated = "Use gadget";
+      packument.versions!["1.0.0"].deprecated = "Use gadget";
       const before = puts.length;
       yield* registry(Registry.putPackument({ package: "widget", body: packument }));
       expect(puts.slice(before)).toEqual([

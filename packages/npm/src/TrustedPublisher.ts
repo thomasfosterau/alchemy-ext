@@ -229,7 +229,12 @@ const canonical = (publisher: Publisher, permissions: readonly string[]) =>
     publisher: Object.fromEntries(
       Object.entries(publisher)
         .filter(([, value]) => value !== undefined)
-        .map(([key, value]) => [key, Array.isArray(value) ? [...value].sort() : value])
+        .map(([key, value]) => [
+          key,
+          Array.isArray(value)
+            ? [...value].sort((a, b) => String(a).localeCompare(String(b)))
+            : value,
+        ])
         .sort(([a], [b]) => String(a).localeCompare(String(b))),
     ),
     permissions: [...permissions].sort(),

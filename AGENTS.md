@@ -1,0 +1,29 @@
+# AGENTS.md
+
+Read [README.md](README.md) first; this file adds only what is specific to agents.
+
+## The repository
+
+- Community [Alchemy](https://alchemy.run) providers (`packages/*`), incubated here before they are proposed upstream. Each package keeps upstream Alchemy's own scripts (`tsc -b`, `alchemy-test`) and has no Vite+ dependency, so it can move upstream unchanged. Vite+ lives only at the root (`vite.config.ts`), and so do the stricter lint rules.
+- `vp run ci` runs everything CI runs, in order: `vp check --deny-warnings`, `vp run -r build`, `vp run -r test`.
+- The tests run on Bun, at the version in `package.json`'s `engines.bun` (CI's setup-bun reads it). Move it together with `@types/bun` in the catalog.
+- Each package has an offline suite (`test/Offline.test.ts`, a stand-in API in process) and a live suite that deploys real resources and skips without the credentials it documents. CI has none, so only the offline suites run there: a change to a provider's API calls needs an offline case.
+- `infra/alchemy.run.ts` manages this repository's own npm publishing (trusted publishers, 2FA-only access, team access). Deploying it touches the real npm registry: the owner runs it.
+
+## Process
+
+- You may open pull requests in this repository. Use the GitHub MCP tools or `gh`, whichever is available, and write only to `thomasfosterau/alchemy-ext`. Never file issues in the upstream `alchemy-run/alchemy` repository.
+- Out-of-scope work you notice: file an issue here and move on.
+- Fix lint findings in code. A rule is turned off only in `vite.config.ts`, with its reason.
+- Say in the PR body which gates couldn't run (the live suites, without credentials).
+
+## Tests
+
+Follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md): lints and type checks first; unit tests only for what they can't check, and never trivial; integration tests with mocked collaborators before end-to-end tests. Say in the PR which level a new test belongs to.
+
+## Pull requests
+
+- **Write the PR body with the `pr` skill** from Matt Pocock's skills (`mattpocock-skills:pr`), filling in the repository's pull request template where there is one.
+- **Size PRs by judgment, not rules.** Fewer PRs are better: each one costs a CI run and can conflict with others, so don't slice a change into many small PRs. But don't hold back work that's ready to merge while a small remaining piece is finished: open it, and follow up. Keep each PR reviewable.
+- **Resolve merge conflicts before you hand a PR over.** Rebase onto `origin/trunk` and push; a PR that conflicts with `trunk` isn't finished.
+- **Mark the PR ready for review as soon as the initial draft is finished.** Don't wait for CI to run, for reviews, or for the owner to do it. Keep fixing CI failures and review findings on the ready PR.

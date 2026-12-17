@@ -148,10 +148,13 @@ test.provider.skipIf(!organization)(
       const org = organization!;
       yield* stack.destroy();
 
+      // A slug fixed here, because the ownership rules name it in plain text:
+      // `team.slug` is an Output, which a template literal would stringify.
+      const teamSlug = `alchemy-ops-${Date.now().toString(36)}`;
       const deploy = (v: 1 | 2) =>
         stack.deploy(
           Effect.gen(function* () {
-            const team = yield* Sentry.Team("OpsTeam", { organization: org });
+            const team = yield* Sentry.Team("OpsTeam", { organization: org, slug: teamSlug });
             const project = yield* Sentry.Project("OpsProject", {
               organization: org,
               teams: [team.slug],
@@ -172,7 +175,7 @@ test.provider.skipIf(!organization)(
             const ownership = yield* Sentry.ProjectOwnership("Owners", {
               organization: org,
               project: project.slug,
-              rules: v === 1 ? `path:src/** #${team.slug}` : `url:*/api/* #${team.slug}`,
+              rules: v === 1 ? `path:src/** #${teamSlug}` : `url:*/api/* #${teamSlug}`,
             });
             const monitor = yield* Sentry.MetricMonitor("Errors", {
               organization: org,
