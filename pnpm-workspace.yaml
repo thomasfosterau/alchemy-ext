@@ -6,10 +6,10 @@ packages:
 # alchemy-run/alchemy with no dependency changes.
 catalog:
   "@alchemy.run/test": "2.0.0-beta.88"
-  "@distilled.cloud/core": "1.0.0-rc.23"
-  "@distilled.cloud/npm": "1.0.0-rc.23"
-  "@distilled.cloud/posthog": "1.0.0-rc.23"
-  "@distilled.cloud/sentry": "1.0.0-rc.23"
+  "@distilled.cloud/core": "1.0.0-rc.24"
+  "@distilled.cloud/npm": "1.0.0-rc.24"
+  "@distilled.cloud/posthog": "1.0.0-rc.24"
+  "@distilled.cloud/sentry": "1.0.0-rc.24"
   "@effect/platform-node": "~4.2.0"
   "@types/bun": "1.4.5"
   "@types/semver": "^7.7.1"
