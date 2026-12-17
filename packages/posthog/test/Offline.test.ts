@@ -21,6 +21,7 @@ let nextId = 1;
 const SOFT_DELETE = new Set(["actions", "cohorts", "insights", "annotations", "experiments"]);
 /** Collections whose ids are UUIDs. */
 const UUID_IDS = new Set([
+  "surveys",
   "hog_functions",
   "batch_exports",
   "project_secret_api_keys",
@@ -82,7 +83,7 @@ const projectTokens = (request: Request, url: URL): Response | undefined => {
   );
   if (!project && !environment) return undefined;
   const [, rawScope, id, action] = (project ?? environment)!;
-  const scope = decodeURIComponent(rawScope!);
+  const scope = decodeURIComponent(rawScope);
   const known = project
     ? (scope === "@current" || scope === ORGANIZATION) && id === PROJECT
     : scope === PROJECT && id === PROJECT;
@@ -118,7 +119,7 @@ const server = Bun.serve({
     const match = url.pathname.match(/^\/api\/projects\/(\d+)\/([a-z_]+)\/(?:([^/]+)\/)?$/);
     if (!match || match[1] !== PROJECT) return json({ detail: "Not found." }, 404);
     const [, , name, id] = match;
-    const rows = collection(name!);
+    const rows = collection(name);
     const body =
       request.method === "POST" || request.method === "PATCH"
         ? normaliseTags((await request.json()) as Record<string, unknown>)
@@ -129,12 +130,15 @@ const server = Bun.serve({
       const search = url.searchParams.get("search");
       const results = [...rows.values()]
         .filter((row) => !(name === "hog_functions" && row.deleted))
-        .filter((row) => !search || String(row.name ?? row.label ?? "").includes(search))
-        .map((row) => present(name!, row));
+        .filter((row) => {
+          const title = row.name ?? row.label;
+          return !search || (typeof title === "string" && title.includes(search));
+        })
+        .map((row) => present(name, row));
       return json({ count: results.length, next: null, previous: null, results });
     }
     if (!id && request.method === "POST") {
-      const rowId = UUID_IDS.has(name!) ? crypto.randomUUID() : nextId++;
+      const rowId = UUID_IDS.has(name) ? crypto.randomUUID() : nextId++;
       const row: Row = { ...body, id: rowId, deleted: false, created_at: new Date().toISOString() };
       // Endpoints are addressed by name.
       const key = name === "endpoints" ? String(body.name) : String(rowId);
@@ -146,23 +150,22 @@ const server = Bun.serve({
       }
       rows.set(key, row);
       // Create is the one response that carries a secret key's value.
-      return json(name === "project_secret_api_keys" ? row : present(name!, row), 201);
+      return json(name === "project_secret_api_keys" ? row : present(name, row), 201);
     }
 
-    const row = rows.get(id!);
-    if (!row || (row.deleted && !SOFT_DELETE.has(name!)))
-      return json({ detail: "Not found." }, 404);
-    if (request.method === "GET") return json(present(name!, row));
+    const row = rows.get(id);
+    if (!row || (row.deleted && !SOFT_DELETE.has(name))) return json({ detail: "Not found." }, 404);
+    if (request.method === "GET") return json(present(name, row));
     if (request.method === "PATCH") {
       if (name === "endpoints" && body.query !== undefined) {
         row.current_version = Number(row.current_version) + 1;
       }
       Object.assign(row, body);
-      return json(present(name!, row));
+      return json(present(name, row));
     }
     if (request.method === "DELETE") {
-      if (SOFT_DELETE.has(name!)) return json({ detail: "Use PATCH deleted." }, 405);
-      rows.delete(id!);
+      if (SOFT_DELETE.has(name)) return json({ detail: "Use PATCH deleted." }, 405);
+      rows.delete(id);
       return new Response(null, { status: 204 });
     }
     return json({ detail: "Method not allowed." }, 405);
@@ -323,7 +326,7 @@ test.provider.skipIf(live)(
       const created = yield* stack.deploy(survey(true));
       const removed = yield* writesDuring(stack.deploy(survey(false)));
       expect(removed.writes).toEqual([`PATCH surveys/${created.id}`]);
-      expect(collection("surveys").get(String(created.id))?.questions).toEqual([
+      expect(collection("surveys").get(created.id)?.questions).toEqual([
         { type: "open", question: "What should we build next?" },
       ]);
       const same = yield* writesDuring(stack.deploy(survey(false)));

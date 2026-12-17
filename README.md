@@ -64,7 +64,8 @@ vp install        # pnpm install, plus the pre-commit hook (`vp staged`)
 vp check          # oxfmt, type-aware oxlint and type checks, configured in vite.config.ts
 vp check --fix    # the same, fixing what it can
 vp run -r build   # tsc -b in every package
-vp run -r test    # every package's test suite (needs Bun)
+vp run -r test    # every package's test suite (needs Bun, at package.json's engines.bun)
+vp run ci         # everything CI runs, in order
 ```
 
 Each package keeps upstream Alchemy's own scripts (`tsc -b`, `alchemy-test`) and has no Vite+ dependency, so it can move upstream as it is; Vite+ only lives at the root.

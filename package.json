@@ -17,5 +17,8 @@
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   },
+  "engines": {
+    "bun": "1.4.5"
+  },
   "packageManager": "pnpm@12.29.0"
 }

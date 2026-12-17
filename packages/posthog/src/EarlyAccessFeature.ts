@@ -209,7 +209,7 @@ export const EarlyAccessFeatureProvider = () =>
               project_id: project,
               id: current.id,
               ...body,
-            } as EAF.UpdateEarlyAccessFeaturePartialRequest);
+            });
           }
           return yield* toAttrs(project, feature);
         }),

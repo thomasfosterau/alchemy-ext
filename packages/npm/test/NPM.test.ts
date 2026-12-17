@@ -156,7 +156,7 @@ test.provider.skipIf(!pkg)(
   "dist-tag and deprecation: set, remove",
   (stack) =>
     Effect.gen(function* () {
-      const latest = (yield* Registry.getDistTags({ package: pkg! })).latest!;
+      const latest = (yield* Registry.getDistTags({ package: pkg! })).latest;
       yield* stack.destroy();
 
       yield* stack.deploy(

@@ -233,7 +233,7 @@ export const MetricMonitorProvider = () =>
           const found = yield* findByName(olds.organization, olds.project, olds.name ?? id);
           if (!found) return undefined;
           return unownedUnlessPrevious(
-            toAttrs(olds.organization, olds.project, found as DetectorResponse),
+            toAttrs(olds.organization, olds.project, found),
             previous,
             "id",
           );

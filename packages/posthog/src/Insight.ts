@@ -124,7 +124,8 @@ export const Insight = Resource<Insight>("PostHog.Insight");
 
 const sameIds = (desired: readonly number[] | undefined, observed: readonly number[] | undefined) =>
   desired === undefined ||
-  [...new Set(desired)].sort().join(",") === [...new Set(observed ?? [])].sort().join(",");
+  [...new Set(desired)].sort((a, b) => a - b).join(",") ===
+    [...new Set(observed ?? [])].sort((a, b) => a - b).join(",");
 
 const toAttrs = Effect.fn(function* (project: string, insight: Insights.InsightOutput) {
   if (insight.id === undefined || insight.short_id === undefined) {
@@ -256,7 +257,7 @@ export const InsightProvider = () =>
                 ? yield* findOne(
                     project,
                     { short_id: props.shortId },
-                    (insight) => insight.short_id === props.shortId,
+                    (candidate) => candidate.short_id === props.shortId,
                   )
                 : yield* findByName(project, props.name);
           return insight ? yield* toAttrs(project, insight) : undefined;

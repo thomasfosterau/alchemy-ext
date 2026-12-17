@@ -30,14 +30,14 @@ const server = Bun.serve({
     const team = url.pathname.match(/^\/api\/0\/teams\/([^/]+)\/([^/]+)\/projects\/$/);
     if (team && request.method === "POST") {
       const body = (await request.json()) as { name: string; slug: string };
-      const project = { id: String(projects.size + 1), ...body, teams: [team[2]!] };
+      const project = { id: String(projects.size + 1), ...body, teams: [team[2]] };
       projects.set(project.slug, project);
       return json(present(project), 201);
     }
     const match = url.pathname.match(
       /^\/api\/0\/projects\/([^/]+)\/([^/]+)\/(?:teams\/([^/]+)\/)?$/,
     );
-    const project = match && match[1] === ORGANIZATION ? projects.get(match[2]!) : undefined;
+    const project = match && match[1] === ORGANIZATION ? projects.get(match[2]) : undefined;
     if (!project) return json({ detail: "The requested resource does not exist" }, 404);
     const teamSlug = match![3];
     if (teamSlug && request.method === "POST") project.teams.push(teamSlug);
