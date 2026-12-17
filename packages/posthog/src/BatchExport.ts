@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import {
   findOnly,
+  dropsNestedValue,
   isSubset,
   makeDigestValues,
   matchesWithSecrets,
@@ -262,7 +263,7 @@ export const BatchExportProvider = () =>
           // Adopted: nothing records what its hidden credentials hold.
           return unownedUnlessPrevious(yield* toAttrs(project, match, undefined), previous, "id");
         }),
-        reconcile: Effect.fn(function* ({ id, instanceId, news, output }) {
+        reconcile: Effect.fn(function* ({ id, instanceId, news, olds, output }) {
           const project = String(news.project);
           const body = desiredBody(yield* nameOrPhysical(news.name, id, instanceId), news);
           const destination = toDestination(news);
@@ -293,7 +294,11 @@ export const BatchExportProvider = () =>
             destinationDigests,
             output?.destinationDigests,
           );
-          if (destinationChanged || !isSubset(body, exp)) {
+          if (
+            destinationChanged ||
+            !isSubset(body, exp) ||
+            dropsNestedValue(olds && desiredBody(body.name, olds), body)
+          ) {
             const current = yield* toAttrs(project, exp, destinationDigests);
             exp = yield* patch({
               project_id: project,

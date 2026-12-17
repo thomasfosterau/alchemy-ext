@@ -5,7 +5,7 @@ import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import { isSubset, nameOrPhysical, sameTags } from "./internal.ts";
+import { dropsNestedValue, isSubset, nameOrPhysical, sameTags } from "./internal.ts";
 import type { Providers } from "./Providers.ts";
 
 export interface EndpointProps {
@@ -204,7 +204,7 @@ export const EndpointProvider = () =>
           if (!endpoint) return undefined;
           return unownedUnlessPrevious(yield* toAttrs(project, endpoint), previous, "id");
         }),
-        reconcile: Effect.fn(function* ({ id, instanceId, news }) {
+        reconcile: Effect.fn(function* ({ id, instanceId, news, olds }) {
           const project = String(news.project);
           const name = yield* nameOrPhysical(news.name, id, instanceId);
           const body = desiredBody(news);
@@ -217,8 +217,11 @@ export const EndpointProvider = () =>
             return yield* toAttrs(project, yield* create({ project_id: project, name, ...body }));
           }
 
-          // Sync — a changed query becomes a new version.
-          if (inSync(body, endpoint)) return yield* toAttrs(project, endpoint);
+          // Sync — a changed query becomes a new version. A value removed
+          // inside a field since the last deploy is a change too.
+          if (inSync(body, endpoint) && !dropsNestedValue(olds && desiredBody(olds), body)) {
+            return yield* toAttrs(project, endpoint);
+          }
           return yield* toAttrs(project, yield* patch({ project_id: project, name, ...body }));
         }),
         delete: Effect.fn(function* ({ output }) {

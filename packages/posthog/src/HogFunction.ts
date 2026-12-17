@@ -7,6 +7,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import {
   findOnly,
+  dropsNestedValue,
   isSubset,
   makeDigestValues,
   matchesWithSecrets,
@@ -274,7 +275,7 @@ export const HogFunctionProvider = () =>
           // Adopted: nothing records what its hidden inputs hold.
           return unownedUnlessPrevious(yield* toAttrs(project, match, undefined), previous, "id");
         }),
-        reconcile: Effect.fn(function* ({ id, instanceId, news, output }) {
+        reconcile: Effect.fn(function* ({ id, instanceId, news, olds, output }) {
           const project = String(news.project);
           const type = news.type ?? "destination";
           const body = desiredBody(yield* nameOrPhysical(news.name, id, instanceId), news);
@@ -309,7 +310,11 @@ export const HogFunctionProvider = () =>
             inputDigests,
             output?.inputDigests,
           );
-          if (!isSubset(body, fn) || !inputsInSync) {
+          if (
+            !isSubset(body, fn) ||
+            dropsNestedValue(olds && desiredBody(body.name, olds), body) ||
+            !inputsInSync
+          ) {
             const current = yield* toAttrs(project, fn, inputDigests);
             fn = yield* patch({
               project_id: project,

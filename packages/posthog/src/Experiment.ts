@@ -5,7 +5,7 @@ import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import { findFirst, isSubset, sameTags } from "./internal.ts";
+import { dropsNestedValue, findFirst, isSubset, sameTags } from "./internal.ts";
 import type { Providers } from "./Providers.ts";
 
 /** A metric an experiment measures: a mean, funnel, ratio or retention metric. */
@@ -270,7 +270,7 @@ export const ExperimentProvider = () =>
           if (!match) return undefined;
           return unownedUnlessPrevious(yield* toAttrs(project, match), previous, "id");
         }),
-        reconcile: Effect.fn(function* ({ news, output }) {
+        reconcile: Effect.fn(function* ({ news, olds, output }) {
           const project = String(news.project);
           const body = desiredBody(news);
 
@@ -294,8 +294,9 @@ export const ExperimentProvider = () =>
             );
           }
 
-          // Sync.
-          if (!inSync(body, experiment)) {
+          // Sync — also when a value inside a field was removed since the
+          // last deploy.
+          if (!inSync(body, experiment) || dropsNestedValue(olds && desiredBody(olds), body)) {
             const current = yield* toAttrs(project, experiment);
             experiment = yield* patch({ project_id: project, id: current.id, ...body });
           }

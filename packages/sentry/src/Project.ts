@@ -294,6 +294,7 @@ export const ProjectProvider = () =>
           // Sync identity and settings. The generated request type marks
           // the digest and security-token fields required, but the endpoint
           // is a partial update: send only what changed.
+          let written = false;
           const delta: Record<string, unknown> = settingsDelta(news, project);
           if (project.slug !== slug) delta.slug = slug;
           if (project.name !== name) delta.name = name;
@@ -306,6 +307,7 @@ export const ProjectProvider = () =>
               project_id_or_slug: project.slug,
               ...delta,
             } as Sentry.UpdateProjectRequest);
+            written = true;
           }
 
           // Sync team access against the observed teams.
@@ -314,6 +316,7 @@ export const ProjectProvider = () =>
           for (const team of desiredTeams) {
             if (!observedTeams.has(team)) {
               yield* addTeam({ ...org, project_id_or_slug: slug, team_id_or_slug: team });
+              written = true;
             }
           }
           for (const team of observedTeams) {
@@ -321,10 +324,13 @@ export const ProjectProvider = () =>
               yield* removeTeam({ ...org, project_id_or_slug: slug, team_id_or_slug: team }).pipe(
                 Effect.catchTag("NotFound", () => Effect.void),
               );
+              written = true;
             }
           }
 
-          const final = yield* get({ ...org, project_id_or_slug: slug });
+          // Read back only after a write; otherwise the observed project is
+          // already what the stack wants.
+          const final = written ? yield* get({ ...org, project_id_or_slug: slug }) : project;
           for (const team of desiredTeams) {
             if (!final.teams.some((t) => t.slug === team)) {
               return yield* new ProjectTeamNotAttached({ project: slug, team });

@@ -7,7 +7,7 @@ import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import { isSubset } from "./FeatureFlag.ts";
+import { dropsValue, isSubset } from "./internal.ts";
 import type { Providers } from "./Providers.ts";
 
 /** A survey question, as PostHog's API takes it. */
@@ -249,7 +249,7 @@ export const SurveyProvider = () =>
           if (!match) return undefined;
           return unownedUnlessPrevious(yield* toAttrs(project, match), previous, "id");
         }),
-        reconcile: Effect.fn(function* ({ id, instanceId, news, output }) {
+        reconcile: Effect.fn(function* ({ id, instanceId, news, olds, output }) {
           const project = String(news.project);
           const name = yield* desiredName(id, instanceId, news);
           const body = desiredBody(name, news);
@@ -270,10 +270,14 @@ export const SurveyProvider = () =>
           }
 
           // Sync — PATCH the fields that differ. PostHog adds defaults (question
-          // ids, appearance colours), so compare what we set as a subset.
+          // ids, appearance colours), so compare what we set as a subset, and
+          // against the last deploy's body for values removed inside a field.
           const observed = observedFields(survey);
+          const previous: Record<string, unknown> = olds ? desiredBody(name, olds) : {};
           const delta = Object.fromEntries(
-            Object.entries(body).filter(([key, value]) => !isSubset(value, observed[key])),
+            Object.entries(body).filter(
+              ([key, value]) => !isSubset(value, observed[key]) || dropsValue(previous[key], value),
+            ),
           );
           if (Object.keys(delta).length > 0) {
             const current = yield* toAttrs(project, survey);

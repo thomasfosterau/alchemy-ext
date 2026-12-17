@@ -5,7 +5,7 @@ import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import { findOnly, isSubset, nameOrPhysical, sameTags } from "./internal.ts";
+import { dropsNestedValue, findOnly, isSubset, nameOrPhysical, sameTags } from "./internal.ts";
 import type { Providers } from "./Providers.ts";
 
 /**
@@ -215,7 +215,7 @@ export const InsightProvider = () =>
           if (!match) return undefined;
           return unownedUnlessPrevious(yield* toAttrs(project, match), previous, "id");
         }),
-        reconcile: Effect.fn(function* ({ id, instanceId, news, output }) {
+        reconcile: Effect.fn(function* ({ id, instanceId, news, olds, output }) {
           const project = String(news.project);
           const body = desiredBody(yield* nameOrPhysical(news.name, id, instanceId), news);
 
@@ -230,8 +230,12 @@ export const InsightProvider = () =>
             return yield* toAttrs(project, yield* create({ project_id: project, ...body }));
           }
 
-          // Sync — PATCH the whole desired body when anything differs.
-          if (!inSync(body, insight)) {
+          // Sync — PATCH the whole desired body when anything differs, or
+          // when a value inside it was removed since the last deploy.
+          if (
+            !inSync(body, insight) ||
+            dropsNestedValue(olds && desiredBody(body.name, olds), body)
+          ) {
             const current = yield* toAttrs(project, insight);
             insight = yield* patch({ project_id: project, id: String(current.id), ...body });
           }

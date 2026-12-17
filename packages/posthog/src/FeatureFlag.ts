@@ -5,7 +5,7 @@ import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import { isSubset, sameTags } from "./internal.ts";
+import { dropsNestedValue, isSubset, sameTags } from "./internal.ts";
 import type { Providers } from "./Providers.ts";
 
 /** A property condition in a release condition group. */
@@ -322,7 +322,7 @@ export const FeatureFlagProvider = () =>
           if (!flag) return undefined;
           return unownedUnlessPrevious(yield* toAttrs(project, flag), previous, "id");
         }),
-        reconcile: Effect.fn(function* ({ news, output }) {
+        reconcile: Effect.fn(function* ({ news, olds, output }) {
           const project = String(news.project);
           const body = desiredBody(news);
 
@@ -348,8 +348,9 @@ export const FeatureFlagProvider = () =>
             }
           }
 
-          // Sync — PATCH the whole desired body when anything differs.
-          if (!inSync(news, flag)) {
+          // Sync — PATCH the whole desired body when anything differs, or
+          // when a value inside it was removed since the last deploy.
+          if (!inSync(news, flag) || dropsNestedValue(olds && desiredBody(olds), body)) {
             const current = yield* toAttrs(project, flag);
             flag = yield* patch({ project_id: project, id: current.id, ...body });
           }
