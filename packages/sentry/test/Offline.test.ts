@@ -1,7 +1,10 @@
 import { expect } from "@alchemy.run/test";
 import * as Test from "@alchemy.run/test/Alchemy";
 import * as Sentry from "@thomasfosterau/alchemy-sentry";
+import { Credentials } from "@thomasfosterau/alchemy-sentry/Credentials";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Redacted from "effect/Redacted";
 
 // Offline suite: runs the providers against an in-memory stand-in for the
 // Sentry API, to count the requests a deploy makes. It mirrors Sentry's
@@ -49,15 +52,21 @@ const server = Bun.serve({
   },
 });
 
-// The providers resolve credentials from the environment. Point them at
-// the stand-in, unless the live suite is running in this process.
-const live = Boolean(process.env.SENTRY_TEST_ORG);
-if (!live) {
-  process.env.SENTRY_AUTH_TOKEN = "sntrys_offline";
-  process.env.SENTRY_URL = `http://localhost:${server.port}`;
-}
-
-const { test } = Test.make({ providers: Sentry.providers() });
+// Credentials are provided as a layer, not read from the environment, so the
+// suite runs the same beside the live one.
+const { test } = Test.make({
+  providers: Sentry.providers().pipe(
+    Layer.provide(
+      Layer.succeed(
+        Credentials,
+        Effect.succeed({
+          apiKey: Redacted.make("sntrys_offline"),
+          apiBaseUrl: `http://localhost:${server.port}`,
+        }),
+      ),
+    ),
+  ),
+});
 
 const tags = ["provider:sentry", "offline"];
 
@@ -69,7 +78,7 @@ const requestsDuring = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     return { result, requests: requests.slice(before) };
   });
 
-test.provider.skipIf(live)(
+test.provider(
   "project: a reconcile with nothing to change reads the project once",
   (stack) =>
     Effect.gen(function* () {
