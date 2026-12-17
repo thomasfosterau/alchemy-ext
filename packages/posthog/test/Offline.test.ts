@@ -208,6 +208,97 @@ test.provider.skipIf(live)(
 );
 
 test.provider.skipIf(live)(
+  "feature flag: removing variants, payloads and a condition's variant is applied",
+  (stack) =>
+    Effect.gen(function* () {
+      yield* stack.destroy();
+      const base = { project: PROJECT, key: "pricing-page" };
+      const created = yield* stack.deploy(
+        PostHog.FeatureFlag("Flag", {
+          ...base,
+          conditions: [{ rolloutPercentage: 100, variant: "test" }],
+          variants: [
+            { key: "control", rolloutPercentage: 50 },
+            { key: "test", rolloutPercentage: 50 },
+          ],
+          payloads: { test: { discount: 20 } },
+        }),
+      );
+      const boolean = yield* writesDuring(stack.deploy(PostHog.FeatureFlag("Flag", base)));
+      expect(boolean.writes).toEqual([`PATCH feature_flags/${created.id}`]);
+      expect(collection("feature_flags").get(String(created.id))?.filters).toEqual({
+        groups: [{ properties: [], rollout_percentage: 100 }],
+      });
+
+      const same = yield* writesDuring(stack.deploy(PostHog.FeatureFlag("Flag", base)));
+      expect(same.writes).toEqual([]);
+      yield* stack.destroy();
+    }),
+  { tags },
+);
+
+test.provider.skipIf(live)(
+  "insight: removing a breakdown from the query is applied",
+  (stack) =>
+    Effect.gen(function* () {
+      yield* stack.destroy();
+      const source = { kind: "TrendsQuery", series: [{ kind: "EventsNode", event: "$pageview" }] };
+      const insight = (breakdown: boolean) =>
+        PostHog.Insight("Insight", {
+          project: PROJECT,
+          name: "Views",
+          query: {
+            kind: "InsightVizNode",
+            source: breakdown
+              ? { ...source, breakdownFilter: { breakdown: "$browser", breakdown_type: "event" } }
+              : source,
+          } as PostHog.InsightQuery,
+        });
+      const created = yield* stack.deploy(insight(true));
+      const removed = yield* writesDuring(stack.deploy(insight(false)));
+      expect(removed.writes).toEqual([`PATCH insights/${created.id}`]);
+      const stored = collection("insights").get(String(created.id))?.query as {
+        source: Record<string, unknown>;
+      };
+      expect(stored.source.breakdownFilter).toBeUndefined();
+      const same = yield* writesDuring(stack.deploy(insight(false)));
+      expect(same.writes).toEqual([]);
+      yield* stack.destroy();
+    }),
+  { tags },
+);
+
+test.provider.skipIf(live)(
+  "survey: a field removed from a question is applied",
+  (stack) =>
+    Effect.gen(function* () {
+      yield* stack.destroy();
+      const survey = (description: boolean) =>
+        PostHog.Survey("Survey", {
+          project: PROJECT,
+          name: "Next feature",
+          questions: [
+            {
+              type: "open",
+              question: "What should we build next?",
+              ...(description ? { description: "One idea is enough." } : {}),
+            },
+          ],
+        });
+      const created = yield* stack.deploy(survey(true));
+      const removed = yield* writesDuring(stack.deploy(survey(false)));
+      expect(removed.writes).toEqual([`PATCH surveys/${created.id}`]);
+      expect(collection("surveys").get(String(created.id))?.questions).toEqual([
+        { type: "open", question: "What should we build next?" },
+      ]);
+      const same = yield* writesDuring(stack.deploy(survey(false)));
+      expect(same.writes).toEqual([]);
+      yield* stack.destroy();
+    }),
+  { tags },
+);
+
+test.provider.skipIf(live)(
   "insight: attaches to a dashboard by id",
   (stack) =>
     Effect.gen(function* () {
@@ -262,6 +353,15 @@ test.provider.skipIf(live)(
       expect((row().inputs as Record<string, unknown>).token).toEqual({ value: "two" });
       expect(rotated.result.inputDigests?.token).not.toEqual(created.inputDigests?.token);
       expect(rotated.result.inputDigests?.url).toEqual(created.inputDigests?.url);
+
+      // Dropping an input, even a hidden one, sends the inputs without it.
+      const { token: _, ...withoutToken } = props("two").inputs;
+      const dropped = yield* writesDuring(
+        stack.deploy(PostHog.HogFunction("Fn", { ...props("two"), inputs: withoutToken })),
+      );
+      expect(dropped.writes).toEqual([`PATCH hog_functions/${created.id}`]);
+      expect(Object.keys(row().inputs as object)).toEqual(["url"]);
+      expect(Object.keys(dropped.result.inputDigests ?? {})).toEqual(["url"]);
 
       yield* stack.destroy();
       expect(collection("hog_functions").get(created.id)?.deleted).toBe(true);

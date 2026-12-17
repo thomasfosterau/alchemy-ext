@@ -5,7 +5,7 @@ import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import { findFirst, isSubset, nameOrPhysical, sameTags } from "./internal.ts";
+import { dropsNestedValue, findFirst, isSubset, nameOrPhysical, sameTags } from "./internal.ts";
 import type { Providers } from "./Providers.ts";
 
 /** How a step compares text, a link or a URL. */
@@ -230,7 +230,7 @@ export const ActionProvider = () =>
           if (!action) return undefined;
           return unownedUnlessPrevious(yield* toAttrs(project, action), previous, "id");
         }),
-        reconcile: Effect.fn(function* ({ id, instanceId, news, output }) {
+        reconcile: Effect.fn(function* ({ id, instanceId, news, olds, output }) {
           const project = String(news.project);
           const name = yield* nameOrPhysical(news.name, id, instanceId);
           const body = desiredBody(name, news);
@@ -245,8 +245,9 @@ export const ActionProvider = () =>
           if (!action)
             return yield* toAttrs(project, yield* create({ project_id: project, ...body }));
 
-          // Sync — PATCH the whole desired body when anything differs.
-          if (!inSync(body, action)) {
+          // Sync — PATCH the whole desired body when anything differs, or
+          // when a value inside it was removed since the last deploy.
+          if (!inSync(body, action) || dropsNestedValue(olds && desiredBody(name, olds), body)) {
             const current = yield* toAttrs(project, action);
             action = yield* patch({ project_id: project, id: current.id, ...body });
           }

@@ -47,6 +47,44 @@ export const isSubset = (desired: unknown, observed: unknown): boolean => {
   return desired === observed;
 };
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * Whether `desired` leaves out something `previous` set, at any depth: a
+ * key, or trailing array items. {@link isSubset} can't see a removal, since
+ * a key missing from `desired` means "don't care", so a reconcile pairs it
+ * with this against the body it sent last.
+ */
+export const dropsValue = (previous: unknown, desired: unknown): boolean => {
+  if (Array.isArray(previous) && Array.isArray(desired)) {
+    return (
+      previous.length > desired.length ||
+      desired.some((item, index) => dropsValue(previous[index], item))
+    );
+  }
+  if (isPlainObject(previous) && isPlainObject(desired)) {
+    return Object.entries(previous).some(
+      ([key, value]) =>
+        value !== undefined && (desired[key] === undefined || dropsValue(value, desired[key])),
+    );
+  }
+  return false;
+};
+
+/**
+ * Whether a field `desired` sets has lost something it held in `previous`,
+ * the body the last deploy sent. A top-level field left out is unmanaged, so
+ * dropping one counts as no change; inside a field the stack sets, the whole
+ * value is the stack's, and a PATCH sends it complete.
+ */
+export const dropsNestedValue = (
+  previous: Record<string, unknown> | undefined,
+  desired: Record<string, unknown>,
+): boolean =>
+  previous !== undefined &&
+  Object.entries(desired).some(([key, value]) => dropsValue(previous[key], value));
+
 /**
  * HMAC-SHA256 digests of the values in a map PostHog may hide (destination
  * credentials, secret function inputs), by key. A resource keeps the digests
@@ -108,7 +146,9 @@ export const makeDigestValues = Effect.gen(function* () {
  * credentials, secret function inputs). A key PostHog leaves out, or shows
  * as `{ secret: true }`, can't be compared with what is stored: it counts
  * as in sync when the desired value's digest is the one the last deploy
- * recorded. `desired` holds revealed values.
+ * recorded. `desired` holds revealed values. A key the last deploy recorded
+ * and `desired` drops counts as a change, so the PATCH sends the map without
+ * it.
  */
 export const matchesWithSecrets = (
   desired: Record<string, unknown> | undefined,
@@ -117,6 +157,9 @@ export const matchesWithSecrets = (
   previousDigests: ValueDigests | undefined,
 ): boolean => {
   if (desired === undefined) return true;
+  if (Object.keys(previousDigests ?? {}).some((key) => desiredDigests?.[key] === undefined)) {
+    return false;
+  }
   const seen = (observed ?? {}) as Record<string, unknown>;
   return Object.entries(desired).every(([key, value]) => {
     if (value === undefined) return true;

@@ -5,7 +5,7 @@ import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import { findOnly, isSubset, nameOrPhysical } from "./internal.ts";
+import { dropsNestedValue, findOnly, isSubset, nameOrPhysical } from "./internal.ts";
 import type { Providers } from "./Providers.ts";
 
 /** A cohort's matching rules: a tree of AND/OR groups of property, behavioral and cohort filters. */
@@ -171,7 +171,7 @@ export const CohortProvider = () =>
           if (!match) return undefined;
           return unownedUnlessPrevious(yield* toAttrs(project, match), previous, "id");
         }),
-        reconcile: Effect.fn(function* ({ id, instanceId, news, output }) {
+        reconcile: Effect.fn(function* ({ id, instanceId, news, olds, output }) {
           const project = String(news.project);
           const body = desiredBody(yield* nameOrPhysical(news.name, id, instanceId), news);
 
@@ -188,8 +188,14 @@ export const CohortProvider = () =>
             return yield* toAttrs(project, yield* create({ project_id: project, ...body }));
           }
 
-          // Sync.
-          if (isSubset(body, cohort)) return yield* toAttrs(project, cohort);
+          // Sync — also when a value inside a field was removed since the
+          // last deploy.
+          if (
+            isSubset(body, cohort) &&
+            !dropsNestedValue(olds && desiredBody(body.name, olds), body)
+          ) {
+            return yield* toAttrs(project, cohort);
+          }
           const current = yield* toAttrs(project, cohort);
           return yield* toAttrs(
             project,
