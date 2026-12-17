@@ -10,7 +10,7 @@ export default defineConfig({
       // Everything CI runs, in order; the workflow runs exactly this. Offline
       // suites run; live suites skip without credentials.
       ci: {
-        command: "vp check --deny-warnings && vp run -r build && vp run -r test",
+        command: "vp check --deny-warnings && vp run -r build && node scripts/test-packages.mjs",
         cache: false,
       },
     },

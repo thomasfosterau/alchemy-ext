@@ -1,8 +1,10 @@
 import { expect } from "@alchemy.run/test";
 import * as Test from "@alchemy.run/test/Alchemy";
 import * as PostHog from "@thomasfosterau/alchemy-posthog";
+import { Credentials } from "@thomasfosterau/alchemy-posthog/Credentials";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 
 // Offline suite: runs the providers against an in-memory stand-in for the
@@ -172,15 +174,19 @@ const server = Bun.serve({
   },
 });
 
-// The providers resolve credentials from the environment. Point them at
-// the stand-in, unless the live suite is running in this process.
-const live = Boolean(process.env.POSTHOG_TEST_PROJECT_ID);
-if (!live) {
-  process.env.POSTHOG_API_KEY = "phx_offline";
-  process.env.POSTHOG_HOST = `http://localhost:${server.port}`;
-}
+// Credentials are provided as a layer, not read from the environment, so the
+// suite runs the same beside the live one.
+const OfflineCredentials = Layer.succeed(
+  Credentials,
+  Effect.succeed({
+    apiKey: Redacted.make("phx_offline"),
+    apiBaseUrl: `http://localhost:${server.port}`,
+  }),
+);
 
-const { test } = Test.make({ providers: PostHog.providers() });
+const { test } = Test.make({
+  providers: PostHog.providers().pipe(Layer.provide(OfflineCredentials)),
+});
 
 const tags = ["provider:posthog", "offline"];
 
@@ -192,7 +198,7 @@ const writesDuring = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     return { result, writes: writes.slice(before) };
   });
 
-test.provider.skipIf(live)(
+test.provider(
   "action: create, redeploy without writes, update, soft-delete",
   (stack) =>
     Effect.gen(function* () {
@@ -220,7 +226,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "dashboard: tags that differ only in case, padding or repeats are not drift",
   (stack) =>
     Effect.gen(function* () {
@@ -245,7 +251,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "feature flag: removing variants, payloads and a condition's variant is applied",
   (stack) =>
     Effect.gen(function* () {
@@ -275,7 +281,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "insight: removing a breakdown from the query is applied",
   (stack) =>
     Effect.gen(function* () {
@@ -306,7 +312,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "survey: a field removed from a question is applied",
   (stack) =>
     Effect.gen(function* () {
@@ -336,7 +342,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "insight: attaches to a dashboard by id",
   (stack) =>
     Effect.gen(function* () {
@@ -360,7 +366,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "hog function: a hidden secret input is re-sent only when it changes",
   (stack) =>
     Effect.gen(function* () {
@@ -407,7 +413,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "hog function: without a recorded digest, a hidden input is re-sent once",
   () =>
     Effect.gen(function* () {
@@ -438,13 +444,13 @@ test.provider.skipIf(live)(
       expect(settled.writes).toEqual([]);
     }).pipe(
       Effect.provide(PostHog.HogFunctionProvider()),
-      Effect.provide(PostHog.CredentialsFromEnv),
+      Effect.provide(OfflineCredentials),
       Effect.provide(FetchHttpClient.layer),
     ),
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "project secret API key: keeps the value shown at creation",
   (stack) =>
     Effect.gen(function* () {
@@ -470,7 +476,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "batch export: hidden destination credentials don't cause drift",
   (stack) =>
     Effect.gen(function* () {
@@ -511,7 +517,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "endpoint: a query change publishes a new version; a name change replaces",
   (stack) =>
     Effect.gen(function* () {
@@ -547,7 +553,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "experiment: created as a draft, soft-deleted",
   (stack) =>
     Effect.gen(function* () {
@@ -567,7 +573,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "annotation: tracked by id, soft-deleted",
   (stack) =>
     Effect.gen(function* () {
@@ -582,7 +588,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "project tokens: rotates only when a version goes up",
   (stack) =>
     Effect.gen(function* () {
@@ -626,7 +632,7 @@ test.provider.skipIf(live)(
   { tags },
 );
 
-test.provider.skipIf(live)(
+test.provider(
   "project tokens: a missing project reads as undefined",
   () =>
     Effect.gen(function* () {
@@ -659,7 +665,7 @@ test.provider.skipIf(live)(
       }
     }).pipe(
       Effect.provide(PostHog.ProjectTokensProvider()),
-      Effect.provide(PostHog.CredentialsFromEnv),
+      Effect.provide(OfflineCredentials),
       Effect.provide(FetchHttpClient.layer),
     ),
   { tags },
