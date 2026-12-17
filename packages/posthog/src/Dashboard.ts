@@ -6,6 +6,7 @@ import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import { sameTags } from "./internal.ts";
 import type { Providers } from "./Providers.ts";
 
 export interface DashboardProps {
@@ -94,10 +95,6 @@ export class DashboardUnexpectedResponse extends Data.TaggedError("DashboardUnex
  * @product Dashboard
  */
 export const Dashboard = Resource<Dashboard>("PostHog.Dashboard");
-
-const sameTags = (desired: string[] | undefined, observed: readonly unknown[] | undefined) =>
-  desired === undefined ||
-  [...desired].sort().join("\u0000") === (observed ?? []).map(String).sort().join("\u0000");
 
 const toAttrs = Effect.fn(function* (
   project: string,

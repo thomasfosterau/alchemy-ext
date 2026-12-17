@@ -1,4 +1,6 @@
 import * as Interaction from "alchemy/Interaction";
+import * as Clock from "effect/Clock";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -7,6 +9,8 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
+import * as Ref from "effect/Ref";
+import * as Semaphore from "effect/Semaphore";
 
 /**
  * npm wants a one-time password for this write and none could be had: no
@@ -37,46 +41,56 @@ export class NpmOtp extends Context.Service<
 /** How long a code is reused for. TOTP codes roll every 30 seconds. */
 const REUSE_MS = 20_000;
 
+const prompt = (operation: string) =>
+  Effect.serviceOption(Interaction.Interaction).pipe(
+    Effect.flatMap((interaction) =>
+      Option.isNone(interaction)
+        ? Effect.fail(new NpmOtpRequired({ operation }))
+        : interaction.value.prompt
+            .password({
+              message: `npm one-time password to ${operation}`,
+              validate: (value) =>
+                /^\d{6,8}$/.test(value.trim()) ? undefined : "Enter the 6-digit code",
+            })
+            .pipe(
+              Effect.map((value) => Redacted.make(value.trim())),
+              Effect.catchTags({
+                NonInteractiveTerminal: () => Effect.fail(new NpmOtpRequired({ operation })),
+                TerminalCancelled: () => Effect.fail(new NpmOtpRequired({ operation })),
+              }),
+            ),
+    ),
+  );
+
 /**
- * The default {@link NpmOtp}: `NPM_OTP` when set, otherwise a prompt on
- * the deploying terminal. A code is reused for a few seconds so one
- * resource's calls share it.
+ * The default {@link NpmOtp}: `NPM_OTP` from the `ConfigProvider` when set,
+ * otherwise a prompt on the deploying terminal. A prompted code is reused
+ * for a few seconds so one resource's calls share it, and concurrent callers
+ * wait for one prompt rather than each opening their own.
  */
-export const NpmOtpLive = Layer.sync(NpmOtp, () => {
-  let cached: { code: Redacted.Redacted<string>; at: number } | undefined;
-  return {
-    code: (operation) =>
-      Effect.gen(function* () {
-        if (cached && Date.now() - cached.at < REUSE_MS) return cached.code;
-        const fromEnv = process.env.NPM_OTP;
-        const code = fromEnv
-          ? Redacted.make(fromEnv)
-          : yield* Effect.serviceOption(Interaction.Interaction).pipe(
-              Effect.flatMap((interaction) =>
-                Option.isNone(interaction)
-                  ? Effect.fail(new NpmOtpRequired({ operation }))
-                  : interaction.value.prompt
-                      .password({
-                        message: `npm one-time password to ${operation}`,
-                        validate: (value) =>
-                          /^\d{6,8}$/.test(value.trim()) ? undefined : "Enter the 6-digit code",
-                      })
-                      .pipe(
-                        Effect.map((value) => Redacted.make(value.trim())),
-                        Effect.catchTag("NonInteractiveTerminal", () =>
-                          Effect.fail(new NpmOtpRequired({ operation })),
-                        ),
-                        Effect.catchTag("TerminalCancelled", () =>
-                          Effect.fail(new NpmOtpRequired({ operation })),
-                        ),
-                      ),
-              ),
-            );
-        cached = { code, at: Date.now() };
-        return code;
-      }),
-  };
-});
+export const NpmOtpLive = Layer.effect(
+  NpmOtp,
+  Effect.gen(function* () {
+    const cached = yield* Ref.make(Option.none<{ code: Redacted.Redacted<string>; at: number }>());
+    const semaphore = yield* Semaphore.make(1);
+    return {
+      code: (operation) =>
+        Effect.gen(function* () {
+          // An optional string can only fail to load if the provider itself
+          // is broken, which is a defect rather than a missing code.
+          const fromConfig = yield* Effect.orDie(Config.option(Config.Redacted("NPM_OTP")));
+          if (Option.isSome(fromConfig)) return fromConfig.value;
+          const now = yield* Clock.currentTimeMillis;
+          const reuse = Option.filter(yield* Ref.get(cached), ({ at }) => now - at < REUSE_MS);
+          if (Option.isSome(reuse)) return reuse.value.code;
+          const code = yield* prompt(operation);
+          const at = yield* Clock.currentTimeMillis;
+          yield* Ref.set(cached, Option.some({ code, at }));
+          return code;
+        }).pipe(Semaphore.withPermit(semaphore)),
+    };
+  }),
+);
 
 /** A fixed {@link NpmOtp}, e.g. for tests or a code fetched elsewhere. */
 export const fromCode = (code: string | Redacted.Redacted<string>) =>

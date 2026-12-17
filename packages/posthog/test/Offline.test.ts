@@ -35,6 +35,16 @@ const collection = (name: string) => {
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
+/** Tags as PostHog stores them on every tagged model: trimmed, lowercased, de-duplicated. */
+const normaliseTags = (body: Record<string, unknown>) => {
+  if (Array.isArray(body.tags)) {
+    body.tags = [...new Set(body.tags.map((tag) => String(tag).trim().toLowerCase()))]
+      .filter((tag) => tag !== "")
+      .sort();
+  }
+  return body;
+};
+
 /** What a GET returns: hidden secrets masked, as PostHog does. */
 const present = (name: string, row: Row): Row => {
   const out = structuredClone(row);
@@ -111,7 +121,7 @@ const server = Bun.serve({
     const rows = collection(name!);
     const body =
       request.method === "POST" || request.method === "PATCH"
-        ? ((await request.json()) as Record<string, unknown>)
+        ? normaliseTags((await request.json()) as Record<string, unknown>)
         : {};
     if (request.method !== "GET") writes.push(`${request.method} ${name}${id ? `/${id}` : ""}`);
 
@@ -203,6 +213,31 @@ test.provider.skipIf(live)(
       yield* stack.destroy();
       const row = collection("actions").get(String(created.id));
       expect(row?.deleted).toBe(true);
+    }),
+  { tags },
+);
+
+test.provider.skipIf(live)(
+  "dashboard: tags that differ only in case, padding or repeats are not drift",
+  (stack) =>
+    Effect.gen(function* () {
+      yield* stack.destroy();
+      const props = { project: PROJECT, name: "Growth", tags: [" Growth", "growth", "KPIs"] };
+      const { result: created, writes: creation } = yield* writesDuring(
+        stack.deploy(PostHog.Dashboard("Dashboard", props)),
+      );
+      // The create already set the tags; a PATCH would mean they read as drift.
+      expect(creation).toEqual(["POST dashboards"]);
+      expect(collection("dashboards").get(String(created.id))?.tags).toEqual(["growth", "kpis"]);
+
+      const same = yield* writesDuring(stack.deploy(PostHog.Dashboard("Dashboard", props)));
+      expect(same.writes).toEqual([]);
+
+      const retagged = yield* writesDuring(
+        stack.deploy(PostHog.Dashboard("Dashboard", { ...props, tags: ["growth"] })),
+      );
+      expect(retagged.writes).toEqual([`PATCH dashboards/${created.id}`]);
+      yield* stack.destroy();
     }),
   { tags },
 );

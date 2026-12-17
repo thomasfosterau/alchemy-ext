@@ -6,7 +6,7 @@ import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import * as Redacted from "effect/Redacted";
+import { reveal, sameTags } from "./internal.ts";
 import type { Providers } from "./Providers.ts";
 
 /**
@@ -174,12 +174,6 @@ const SETTINGS = {
   tags: "tags",
 } as const satisfies Record<keyof ProjectSettings, keyof Org.ProjectBackwardCompat>;
 
-const normalise = (key: keyof ProjectSettings, value: unknown) =>
-  // PostHog trims and lowercases tags, so compare them that way.
-  key === "tags" && Array.isArray(value)
-    ? value.map((tag) => String(tag).trim().toLowerCase()).sort()
-    : value;
-
 /** Only the managed settings that differ from what PostHog has. */
 const settingsDelta = (desired: ProjectSettings, observed: Org.ProjectBackwardCompat) => {
   const delta: Record<string, unknown> = {};
@@ -189,15 +183,14 @@ const settingsDelta = (desired: ProjectSettings, observed: Org.ProjectBackwardCo
   ][]) {
     const value = desired[prop];
     if (value === undefined) continue;
-    if (!deepEqual(normalise(prop, value), normalise(prop, observed[field]))) {
+    const same =
+      prop === "tags" ? sameTags(desired.tags, observed.tags) : deepEqual(value, observed[field]);
+    if (!same) {
       delta[field] = value;
     }
   }
   return delta;
 };
-
-const reveal = (value: string | Redacted.Redacted<string> | undefined | null) =>
-  value == null ? undefined : Redacted.isRedacted(value) ? Redacted.value(value) : value;
 
 const toAttrs = Effect.fn(function* (project: Org.ProjectBackwardCompat) {
   const apiToken = reveal(project.api_token);

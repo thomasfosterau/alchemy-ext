@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/alchemy-npm",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "npm organizations, teams, package access, dist-tags, deprecations, tokens and trusted publishing for Alchemy.",
   "keywords": [
     "alchemy",
