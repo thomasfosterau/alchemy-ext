@@ -1,4 +1,4 @@
-import { expect } from "@alchemy.run/test";
+import { assert, expect } from "@alchemy.run/test";
 import * as Test from "@alchemy.run/test/Alchemy";
 import * as Access from "@distilled.cloud/npm/access";
 import * as Org from "@distilled.cloud/npm/org";
@@ -157,6 +157,7 @@ test.provider.skipIf(!pkg)(
   (stack) =>
     Effect.gen(function* () {
       const latest = (yield* Registry.getDistTags({ package: pkg! })).latest;
+      assert.isDefined(latest);
       yield* stack.destroy();
 
       yield* stack.deploy(

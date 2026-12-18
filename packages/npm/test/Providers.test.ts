@@ -31,9 +31,13 @@ const server = Bun.serve({
   async fetch(request) {
     const path = decodeURIComponent(new URL(request.url).pathname);
     requests.push({ method: request.method, path, otp: request.headers.get("npm-otp") });
-    const refusal = refusals.findIndex((r) => r.method === request.method && r.path.test(path));
-    if (refusal !== -1) {
-      const [{ status, otp }] = refusals.splice(refusal, 1);
+    const refusalIndex = refusals.findIndex(
+      (r) => r.method === request.method && r.path.test(path),
+    );
+    const refusal = refusals[refusalIndex];
+    if (refusal) {
+      refusals.splice(refusalIndex, 1);
+      const { status, otp } = refusal;
       return otp
         ? Response.json(
             { error: "OTP required" },
@@ -61,6 +65,7 @@ const server = Bun.serve({
     }
 
     const [name] = path.slice(1).split("/-rev/");
+    if (name === undefined) return json({ error: "Not found" }, 404);
     const packument = packuments.get(name);
     if (!packument) return json({ error: "Not found" }, 404);
     if (request.method === "PUT") {
