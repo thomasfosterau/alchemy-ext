@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@alchemy.run/test";
+import { assert, describe, expect, it } from "@alchemy.run/test";
 import { Credentials } from "@distilled.cloud/npm/Credentials";
 import * as Otp from "@thomasfosterau/alchemy-npm/Otp";
 import * as Password from "@thomasfosterau/alchemy-npm/Password";
@@ -63,7 +63,9 @@ describe("Registry", () => {
       expect(packument._rev).toBe("3-abc");
       expect(packument["dist-tags"]).toEqual({ latest: "1.0.0" });
 
-      packument.versions!["1.0.0"].deprecated = "Use gadget";
+      const version = packument.versions?.["1.0.0"];
+      assert.isDefined(version);
+      version.deprecated = "Use gadget";
       const before = puts.length;
       yield* registry(Registry.putPackument({ package: "widget", body: packument }));
       expect(puts.slice(before)).toEqual([

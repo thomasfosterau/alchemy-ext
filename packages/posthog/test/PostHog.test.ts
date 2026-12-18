@@ -1,4 +1,4 @@
-import { expect } from "@alchemy.run/test";
+import { assert, expect } from "@alchemy.run/test";
 import * as Test from "@alchemy.run/test/Alchemy";
 import * as Dashboards from "@distilled.cloud/posthog/dashboards";
 import * as Flags from "@distilled.cloud/posthog/feature_flags";
@@ -28,6 +28,15 @@ const getFlag = (project: string, id: number) =>
     Effect.map((flag) => (flag.deleted ? undefined : flag)),
     Effect.catchTag("NotFound", () => Effect.undefined),
   );
+
+const variantKeys = (filters: unknown) => {
+  assert(typeof filters === "object" && filters !== null && "variants" in filters);
+  const variants = filters.variants;
+  assert(Array.isArray(variants));
+  return variants.map((variant: unknown) =>
+    typeof variant === "object" && variant !== null && "key" in variant ? variant.key : undefined,
+  );
+};
 
 test.provider.skipIf(!projectId)(
   "feature flag: create, roll out, go multivariate, delete",
@@ -78,11 +87,7 @@ test.provider.skipIf(!projectId)(
         }),
       );
       expect(multivariate.id).toEqual(first.id);
-      expect(
-        (multivariate.filters.multivariate as { variants: { key: string }[] }).variants.map(
-          (v) => v.key,
-        ),
-      ).toEqual(["control", "test"]);
+      expect(variantKeys(multivariate.filters.multivariate)).toEqual(["control", "test"]);
 
       yield* stack.destroy();
       expect(yield* getFlag(project, first.id)).toBeUndefined();

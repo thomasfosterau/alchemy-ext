@@ -83,8 +83,12 @@ const projectTokens = (request: Request, url: URL): Response | undefined => {
   const environment = url.pathname.match(
     /^\/api\/projects\/(\d+)\/environments\/(\d+)\/(rotate_secret_token\/)?$/,
   );
-  if (!project && !environment) return undefined;
-  const [, rawScope, id, action] = (project ?? environment)!;
+  const match = project ?? environment;
+  if (!match) return undefined;
+  const [, rawScope, id, action] = match;
+  if (rawScope === undefined || id === undefined) {
+    return json({ detail: "Not found." }, 404);
+  }
   const scope = decodeURIComponent(rawScope);
   const known = project
     ? (scope === "@current" || scope === ORGANIZATION) && id === PROJECT
@@ -121,6 +125,7 @@ const server = Bun.serve({
     const match = url.pathname.match(/^\/api\/projects\/(\d+)\/([a-z_]+)\/(?:([^/]+)\/)?$/);
     if (!match || match[1] !== PROJECT) return json({ detail: "Not found." }, 404);
     const [, , name, id] = match;
+    if (name === undefined) return json({ detail: "Not found." }, 404);
     const rows = collection(name);
     const body =
       request.method === "POST" || request.method === "PATCH"
@@ -155,6 +160,7 @@ const server = Bun.serve({
       return json(name === "project_secret_api_keys" ? row : present(name, row), 201);
     }
 
+    if (id === undefined) return json({ detail: "Not found." }, 404);
     const row = rows.get(id);
     if (!row || (row.deleted && !SOFT_DELETE.has(name))) return json({ detail: "Not found." }, 404);
     if (request.method === "GET") return json(present(name, row));
