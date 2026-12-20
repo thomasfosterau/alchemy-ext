@@ -80,6 +80,12 @@ const npmAuth = makeStoredAuthProvider<NpmResolvedCredentials>({
       secret: true,
       description: "A current one-time password, for deploys without a terminal to prompt on.",
     },
+    {
+      name: "NPM_OTP_SECRET",
+      required: false,
+      secret: true,
+      description: "A base32 TOTP seed used to derive current one-time passwords.",
+    },
   ],
 });
 

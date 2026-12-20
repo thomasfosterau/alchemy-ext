@@ -70,7 +70,9 @@ vp run ci         # everything CI runs, in order
 
 Each package keeps upstream Alchemy's own scripts (`tsc -b`, `alchemy-test`) and has no Vite+ dependency, so it can move upstream as it is; Vite+ only lives at the root.
 
-The tests under `packages/*/test` are mostly live: they deploy real resources, as upstream's integration tests do, and skip themselves unless the environment variables they document are set. Run one package's suite with `vp run @thomasfosterau/alchemy-sentry#test`.
+`vp run ci` runs only each package's offline/mocked files, selected explicitly in `scripts/test-packages.mjs`; live credentials therefore cannot switch those suites off or make unauthenticated CI deploy real resources. The script fails if a package passes no tests or reports a skip. Run one package's complete suite with `vp run @thomasfosterau/alchemy-sentry#test`.
+
+`node scripts/test-packages.mjs --live` selects only the live files, validates all their required variables before running anything, and fails on any skip. `.github/workflows/live.yml` runs this weekly and on demand with the protected `live-tests` environment. Configure the variables and secrets listed there for dedicated sandbox accounts; npm uses `NPM_OTP_SECRET` (a base32 TOTP seed) so scheduled runs can generate fresh one-time passwords.
 
 ## Publishing and npm resources
 

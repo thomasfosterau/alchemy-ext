@@ -64,7 +64,7 @@ To keep any of these when its resource is removed from the stack, pipe it throug
 
 ## Tests
 
-`pnpm test` runs an offline suite against an in-memory stand-in for the API, covering request paths, no-op redeploys, soft deletes and hidden secrets. With `POSTHOG_TEST_PROJECT_ID` set it runs the live suites in that project instead; add `POSTHOG_TEST_CREATE_PROJECTS=1` to also create and delete a project.
+`pnpm test` always runs the offline suite against an in-memory stand-in for the API, covering request paths, no-op redeploys, soft deletes and hidden secrets, even when live credentials are exported. With `POSTHOG_TEST_PROJECT_ID` set it also runs the live suites in that project; add `POSTHOG_TEST_CREATE_PROJECTS=1` to also create and delete a project. The automated live runner requires both settings and fails rather than skipping either group.
 
 ## Notes for upstreaming
 
