@@ -76,7 +76,7 @@ The tests under `packages/*/test` are mostly live: they deploy real resources, a
 
 The npm side of the repository is itself managed with Alchemy and `@thomasfosterau/alchemy-npm`, in [`infra/alchemy.run.ts`](./infra/alchemy.run.ts). For every public package in `packages/` it sets up:
 
-- an `NPM.TrustedPublisher` for `.github/workflows/release.yml` in the `npm` environment, so releases publish from GitHub Actions with OIDC and no npm token;
+- an `NPM.TrustedPublisher` for `.github/workflows/release.yml` in the `release` environment, so releases publish from GitHub Actions with OIDC and no npm token;
 - an `NPM.PackageAccess` that requires 2FA to publish and refuses tokens that bypass it;
 - read-write `NPM.TeamPackageAccess` for the `alchemy-maintainers` team in the `thomasfosterau` organization.
 
@@ -88,7 +88,7 @@ pnpm run plan     # alchemy plan
 pnpm run deploy   # alchemy deploy
 ```
 
-npm only accepts a trusted publisher for a package that already exists, so a new package is published once by hand before deploying: `vp run -r build`, then `pnpm -r publish --access public --publish-branch trunk` from the root, which publishes each package whose version is not on npm yet and asks for a one-time password. After that, bump the version and run the **Release** workflow from `trunk` (it refuses any other branch); it builds and packs each package whose version isn't on npm yet in one job, and publishes those tarballs with the OIDC token in another.
+npm only accepts a trusted publisher for a package that already exists, so a new package is published once by hand before deploying: `vp run -r build`, then `pnpm -r publish --access public --publish-branch trunk` from the root, which publishes each package whose version is not on npm yet and asks for a one-time password. After that, bump the version and run the **Release** workflow from `trunk` (it refuses any other branch); it builds and packs each package whose version isn't on npm yet in one job, publishes the verified tarballs with the OIDC token in a protected `release` environment, then creates any missing tags and GitHub releases in a separate job without OIDC permission.
 
 ## License
 

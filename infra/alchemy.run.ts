@@ -23,7 +23,7 @@ const PUBLISHER = {
   type: "github",
   repository: "thomasfosterau/alchemy-ext",
   workflow: "release.yml",
-  environment: "npm",
+  environment: "release",
 } as const;
 
 /** npm users on the maintainers team. They must already be in the organization. */
