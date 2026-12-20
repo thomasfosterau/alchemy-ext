@@ -1,0 +1,49 @@
+name: Live tests
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+
+concurrency:
+  group: live-tests
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  live:
+    name: Live provider suites
+    if: github.repository == 'thomasfosterau/alchemy-ext'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: live-tests
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
+        with:
+          node-version: "24"
+          cache: true
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: Run live suites
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_TEST_PROJECT_ID: ${{ vars.POSTHOG_TEST_PROJECT_ID }}
+          POSTHOG_TEST_CREATE_PROJECTS: "1"
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_TEST_ORG: ${{ vars.SENTRY_TEST_ORG }}
+          SENTRY_TEST_INVITE_EMAIL: ${{ vars.SENTRY_TEST_INVITE_EMAIL }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_OTP_SECRET: ${{ secrets.NPM_OTP_SECRET }}
+          NPM_PASSWORD: ${{ secrets.NPM_PASSWORD }}
+          NPM_TEST_PACKAGE: ${{ vars.NPM_TEST_PACKAGE }}
+          NPM_TEST_ORG: ${{ vars.NPM_TEST_ORG }}
+          NPM_TEST_TEAM: ${{ vars.NPM_TEST_TEAM }}
+          NPM_TEST_USER: ${{ vars.NPM_TEST_USER }}
+          NPM_TEST_INVITEE: ${{ vars.NPM_TEST_INVITEE }}
+          NPM_TEST_TOKENS: "1"
+        run: node scripts/test-packages.mjs --live

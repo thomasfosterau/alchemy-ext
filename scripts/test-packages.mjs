@@ -1,22 +1,94 @@
-// Runs every package's suite, and fails if one passes no tests: a package
-// whose cases all skip would otherwise read as green.
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const root = join(import.meta.dirname, "..", "packages");
+const suites = {
+  npm: {
+    offline: ["test/Offline.test.ts", "test/Providers.test.ts"],
+    live: ["test/NPM.test.ts"],
+    env: {
+      NPM_TOKEN: true,
+      NPM_OTP_SECRET: true,
+      NPM_PASSWORD: true,
+      NPM_TEST_PACKAGE: true,
+      NPM_TEST_ORG: true,
+      NPM_TEST_TEAM: true,
+      NPM_TEST_USER: true,
+      NPM_TEST_INVITEE: true,
+      NPM_TEST_TOKENS: "1",
+    },
+  },
+  posthog: {
+    offline: ["test/Offline.test.ts"],
+    live: ["test/PostHog.test.ts", "test/Resources.test.ts"],
+    env: {
+      POSTHOG_API_KEY: true,
+      POSTHOG_TEST_PROJECT_ID: true,
+      POSTHOG_TEST_CREATE_PROJECTS: "1",
+    },
+  },
+  sentry: {
+    offline: ["test/Offline.test.ts"],
+    live: ["test/Sentry.test.ts"],
+    env: {
+      SENTRY_AUTH_TOKEN: true,
+      SENTRY_TEST_ORG: true,
+      SENTRY_TEST_INVITE_EMAIL: true,
+    },
+  },
+};
+
+const args = process.argv.slice(2);
+if (args.length > 1 || (args.length === 1 && args[0] !== "--live")) {
+  console.error("Usage: node scripts/test-packages.mjs [--live]");
+  process.exit(2);
+}
+const live = args[0] === "--live";
+const names = readdirSync(root).toSorted();
+const unconfigured = names.filter((name) => !Object.hasOwn(suites, name));
+if (unconfigured.length > 0) {
+  console.error(`✗ no test suite configured for: ${unconfigured.join(", ")}`);
+  process.exit(1);
+}
+
+if (live) {
+  const missing = [];
+  for (const name of names) {
+    for (const [variable, expected] of Object.entries(suites[name].env)) {
+      const value = process.env[variable];
+      if (!value || (expected !== true && value !== expected)) {
+        missing.push(`${name}: ${variable}${expected === true ? "" : `=${expected}`}`);
+      }
+    }
+  }
+  if (missing.length > 0) {
+    console.error(`✗ missing required live test configuration:\n${missing.join("\n")}`);
+    process.exit(1);
+  }
+}
+
 let failed = false;
-for (const name of readdirSync(root).toSorted()) {
+for (const name of names) {
   const cwd = join(root, name);
-  console.log(`\n▶ ${name}`);
-  const run = spawnSync("bun", ["run", "test"], { cwd, encoding: "utf8" });
-  process.stdout.write(run.stdout);
-  process.stderr.write(run.stderr);
-  const passed = /Tests:.*?(\d+) passed/.exec(run.stdout)?.[1];
+  const files = live ? suites[name].live : suites[name].offline;
+  console.log(`\n▶ ${name} (${live ? "live" : "offline"})`);
+  const run = spawnSync("bun", ["run", "test", "--", ...files], { cwd, encoding: "utf8" });
+  process.stdout.write(run.stdout ?? "");
+  process.stderr.write(run.stderr ?? "");
+  if (run.error) console.error(run.error.message);
+  const summary = /^Tests:\s*(\d+) failed \| (\d+) passed(?: \| (\d+) skipped)?/m.exec(
+    run.stdout ?? "",
+  );
+  const passed = Number(summary?.[2] ?? 0);
+  const skipped = Number(summary?.[3] ?? 0);
   if (run.status !== 0) {
     failed = true;
-  } else if (!passed || Number(passed) === 0) {
+  } else if (!summary || passed === 0) {
     console.error(`✗ ${name}: no test passed`);
+    failed = true;
+  } else if (skipped > 0) {
+    console.error(`✗ ${name}: ${skipped} test${skipped === 1 ? "" : "s"} skipped`);
     failed = true;
   }
 }

@@ -69,7 +69,7 @@ yield* Sentry.Alert("ErrorSpikeAlert", {
 
 ## Tests
 
-`pnpm test` with `SENTRY_TEST_ORG` set deploys into that organization. The member test also needs `SENTRY_TEST_INVITE_EMAIL` (it invites that address without sending the email).
+`pnpm test` always runs the offline suite against an in-memory stand-in, even when live credentials are exported. With `SENTRY_TEST_ORG` set it also deploys into that organization. The member test also needs `SENTRY_TEST_INVITE_EMAIL` (it invites that address without sending the email); the automated live runner requires it and fails rather than skipping the test.
 
 ## Notes for upstreaming
 

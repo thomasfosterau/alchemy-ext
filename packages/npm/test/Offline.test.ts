@@ -141,6 +141,21 @@ describe("NpmOtpLive", () => {
     }),
   );
 
+  it.effect("derives current codes from NPM_OTP_SECRET", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(59_000);
+      const first = yield* code("publish");
+      expect(Redacted.value(first)).toBe("287082");
+
+      yield* TestClock.setTime(1_111_111_109_000);
+      const second = yield* code("publish");
+      expect(Redacted.value(second)).toBe("081804");
+    }).pipe(
+      Effect.provide(Otp.NpmOtpLive),
+      Effect.provide(env({ NPM_OTP_SECRET: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" })),
+    ),
+  );
+
   it.effect("prompts once for concurrent callers, and again after the reuse window", () =>
     Effect.gen(function* () {
       const { prompts, layer } = terminal(" 123456 ");
@@ -167,7 +182,7 @@ describe("NpmOtpLive", () => {
     }),
   );
 
-  it.effect("fails NpmOtpRequired with no NPM_OTP and no terminal", () =>
+  it.effect("fails NpmOtpRequired with no code or secret and no terminal", () =>
     Effect.gen(function* () {
       const error = yield* code("publish").pipe(
         Effect.provide(Otp.NpmOtpLive),

@@ -9,9 +9,9 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import { MinimumLogLevel } from "effect/References";
 
-// Live suite. npm requires two-factor authentication for these writes, so
-// it runs by hand: an npm token (NPM_TOKEN or an `alchemy profile`), and a
-// one-time password from a terminal prompt or NPM_OTP.
+// Live suite. npm requires two-factor authentication for these writes: an
+// npm token (NPM_TOKEN or an `alchemy profile`), and a one-time password from
+// a terminal prompt, NPM_OTP, or the NPM_OTP_SECRET used by automated runs.
 //
 // - NPM_TEST_PACKAGE: a package you maintain, e.g. `@you/alchemy-test`.
 // - NPM_TEST_ORG and NPM_TEST_TEAM: an organization team to grant access to

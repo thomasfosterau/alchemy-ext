@@ -47,17 +47,19 @@ yield* NPM.PackageDeprecation("SdkV1", {
 
 ## Credentials and one-time passwords
 
-`alchemy profile edit` stores an npm token, or set `NPM_TOKEN`. npm requires two-factor authentication for these writes and refuses tokens that bypass it, so a deploy that changes them asks for a one-time password in the terminal, or reads `NPM_OTP`. Provide `Otp.fromCode(code)` as a layer to supply codes another way.
+`alchemy profile edit` stores an npm token, or set `NPM_TOKEN`. npm requires two-factor authentication for these writes and refuses tokens that bypass it, so a deploy that changes them asks for a one-time password in the terminal, reads `NPM_OTP`, or derives a current code from `NPM_OTP_SECRET` (a base32 TOTP seed). Protect that seed like a password; it enables unattended deploys. Provide `Otp.fromCode(code)` as a layer to supply codes another way.
 
 Creating an `AccessToken` also needs the account password: it's read from `NPM_PASSWORD` or asked for in the terminal, and never stored. Provide `Password.fromPassword(password)` to supply it another way.
 
 ## Tests
 
-The live suite needs a person for the one-time password. Each test runs when its variables are set; see the top of `test/NPM.test.ts`:
+Locally, each live test runs when its variables are set; see the top of `test/NPM.test.ts`. The offline suites always run beside them:
 
 - `NPM_TEST_PACKAGE`: a package you maintain (trusted publisher, dist-tag, deprecation).
 - `NPM_TEST_ORG`, with `NPM_TEST_TEAM` (team access), `NPM_TEST_USER` (an org member, for team membership and package owner) and `NPM_TEST_INVITEE` (someone outside the org).
 - `NPM_TEST_TOKENS=1` and `NPM_PASSWORD` for access tokens.
+
+The automated live runner also requires `NPM_TOKEN` and `NPM_OTP_SECRET`, requires every variable above, and fails on any skip. The scheduled workflow stores them in the protected `live-tests` environment for a dedicated sandbox account.
 
 ## Notes for upstreaming
 
