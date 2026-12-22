@@ -8,6 +8,8 @@ catalog:
   "@alchemy.run/cloudflare": "2.0.0-beta.88"
   "@alchemy.run/github": "2.0.0-beta.88"
   "@alchemy.run/test": "2.0.0-beta.88"
+  "@changesets/changelog-github": ^1.0.1
+  "@changesets/cli": ^3.0.3
   "@distilled.cloud/core": "1.0.0-rc.23"
   "@distilled.cloud/github": "1.0.0-rc.23"
   "@distilled.cloud/npm": "1.0.0-rc.23"

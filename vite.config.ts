@@ -13,6 +13,18 @@ export default defineConfig({
         command: "vp check --deny-warnings && vp run -r build && node scripts/test-packages.mjs",
         cache: false,
       },
+      // The Release workflow's version PR: bumps versions and changelogs.
+      "changeset:version": {
+        command: "changeset version && vp fmt && pnpm install --lockfile-only",
+        cache: false,
+      },
+      // The Release workflow's `build` job: packs each public package whose
+      // version isn't on npm into `release/`. It publishes nothing, so it is
+      // also the dry run.
+      "release:pack": {
+        command: "vp run -r build && node scripts/release.ts pack",
+        cache: false,
+      },
     },
   },
   // Oxfmt, matching upstream Alchemy's formatter settings.

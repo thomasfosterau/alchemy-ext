@@ -91,7 +91,17 @@ pnpm run plan     # alchemy plan
 pnpm run deploy   # alchemy deploy
 ```
 
-npm only accepts a trusted publisher for a package that already exists, so a new package is published once by hand before deploying: `vp run -r build`, then `pnpm -r publish --access public --publish-branch trunk` from the root, which publishes each package whose version is not on npm yet and asks for a one-time password. After that, bump the version and run the **Release** workflow from `trunk` (it refuses any other branch); it builds and packs each package whose version isn't on npm yet in one job, publishes the verified tarballs with the OIDC token in a protected `release` environment, then creates any missing tags and GitHub releases in a separate job without OIDC permission.
+### Releases
+
+Releases use [Changesets](https://github.com/changesets/changesets), as in the other `@thomasfosterau` libraries. All public packages version together.
+
+1. A change to a published package's behaviour or its `.d.ts` carries a changeset (`vp exec changeset`).
+2. On a push to `trunk`, the **Release** workflow opens or updates the `chore: version packages` pull request. This needs **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**.
+3. Merging that pull request builds and packs each package whose version isn't on npm yet, publishes the verified tarballs with the OIDC token in the protected `release` environment, then signs the tags and creates the GitHub releases in a separate job that can't publish. No other commit publishes, so never edit a `version` by hand.
+
+`vp run release:pack` builds and packs the same tarballs into `release/` without publishing.
+
+npm only accepts a trusted publisher for a package that already exists, so publish a new package's first version by hand: run `vp run release:pack`, check that its tarball in `release/` holds `lib/`, and `npm publish` that tarball with `--access public`. Then deploy `infra/alchemy.run.ts` as above, before its next version is released.
 
 ### Repository settings
 
