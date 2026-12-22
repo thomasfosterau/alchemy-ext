@@ -183,10 +183,16 @@ settings:
 
 catalogs:
   default:
+    '@alchemy.run/github':
+      specifier: 2.0.0-beta.88
+      version: 2.0.0-beta.88
     '@alchemy.run/test':
       specifier: 2.0.0-beta.88
       version: 2.0.0-beta.88
     '@distilled.cloud/core':
+      specifier: 1.0.0-rc.23
+      version: 1.0.0-rc.23
+    '@distilled.cloud/github':
       specifier: 1.0.0-rc.23
       version: 1.0.0-rc.23
     '@distilled.cloud/npm':
@@ -248,6 +254,31 @@ importers:
       '@thomasfosterau/alchemy-npm':
         specifier: workspace:*
         version: link:../packages/npm
+      '@types/bun':
+        specifier: 'catalog:'
+        version: 1.4.5
+      alchemy:
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.4000(@types/node@26.6.11)(typescript@7.0.2)(yaml@2.9.1))(effect@4.2.1)(ws@8.23.2)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/github:
+    dependencies:
+      '@distilled.cloud/github':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.23(effect@4.2.1)
+    devDependencies:
+      '@alchemy.run/github':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.4000(@types/node@26.6.11)(typescript@7.0.2)(yaml@2.9.1))(effect@4.2.1)(ws@8.23.2))(effect@4.2.1)
+      '@alchemy.run/test':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.4000(@types/node@26.6.11)(typescript@7.0.2)(yaml@2.9.1))(effect@4.2.1)(ws@8.23.2))(effect@4.2.1)(vitest@5.1.2)
       '@types/bun':
         specifier: 'catalog:'
         version: 1.4.5
@@ -344,6 +375,12 @@ importers:
 
 packages:
 
+  '@alchemy.run/github@2.0.0-beta.88':
+    resolution: {integrity: sha512-jhxITTqMH0nFgR2Gbs1NUWtS7/L1hHDzT3BwPZApTwgVwzrWCaJewZ4J/pwsQQjKJJy/6m21Uec8kzmPe36r7g==}
+    peerDependencies:
+      alchemy: 2.0.0-beta.88
+      effect: ~4.2.0
+
   '@alchemy.run/node-utils@2.0.0-beta.88':
     resolution: {integrity: sha512-0E47MUF4WMUVf7QFlTyGRXLnKcc6+dwQCmi11pyWnTX6nGwp+utWsoFJtzlrHWoiaqpsQZ9DaBsI3YyA1fvqwg==}
     peerDependencies:
@@ -398,6 +435,11 @@ packages:
 
   '@distilled.cloud/core@1.0.0-rc.23':
     resolution: {integrity: sha512-l5ZY88rb4gU8DT2gyg/yXBz6QTgfK8LzogavFLpe4b04dJ8eZXKRpBPGMtytAa15TltT3wRfEZJQn5Qd1ieNQw==}
+    peerDependencies:
+      effect: ~4.1.7
+
+  '@distilled.cloud/github@1.0.0-rc.23':
+    resolution: {integrity: sha512-28tQqxFycxpSblzT0K+KO3+MsupVZk/GDPASIDIl2SfHNODBxxYGMl4Q/j5uuYg3r4GrQyAMotqEZaTPKB7skg==}
     peerDependencies:
       effect: ~4.1.7
 
@@ -1333,6 +1375,12 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
+  libsodium-wrappers@0.8.4:
+    resolution: {integrity: sha512-mu8aAWucZjTB5O/BtGXtW4e1agy7uHxNYG7zPthmmD1jU43LCDmSWZLN4JhflbdPXj3yDO4lxM1O9hLDgIOXDw==}
+
+  libsodium@0.8.4:
+    resolution: {integrity: sha512-lMcYaRi0zcs7tarATsQUYC7rstliIXZuoq0c6zXSgNtSNtdvBgkSegjWhpMJAXzKX3SUSwIp7+zEsob+j3LuRw==}
+
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
     engines: {node: '>= 12.0.0'}
@@ -1650,6 +1698,14 @@ packages:
 
 snapshots:
 
+  '@alchemy.run/github@2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.4000(@types/node@26.6.11)(typescript@7.0.2)(yaml@2.9.1))(effect@4.2.1)(ws@8.23.2))(effect@4.2.1)':
+    dependencies:
+      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.1)
+      '@distilled.cloud/github': 1.0.0-rc.23(effect@4.2.1)
+      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.4000(@types/node@26.6.11)(typescript@7.0.2)(yaml@2.9.1))(effect@4.2.1)(ws@8.23.2)
+      effect: 4.2.1
+      libsodium-wrappers: 0.8.4
+
   '@alchemy.run/node-utils@2.0.0-beta.88(effect@4.2.1)':
     dependencies:
       chokidar: 5.0.0
@@ -1683,6 +1739,11 @@ snapshots:
 
   '@distilled.cloud/core@1.0.0-rc.23(effect@4.2.1)':
     dependencies:
+      effect: 4.2.1
+
+  '@distilled.cloud/github@1.0.0-rc.23(effect@4.2.1)':
+    dependencies:
+      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.1)
       effect: 4.2.1
 
   '@distilled.cloud/npm@1.0.0-rc.23(effect@4.2.1)':
@@ -2257,6 +2318,12 @@ snapshots:
     optional: true
 
   js-tokens@4.0.0: {}
+
+  libsodium-wrappers@0.8.4:
+    dependencies:
+      libsodium: 0.8.4
+
+  libsodium@0.8.4: {}
 
   lightningcss-android-arm64@1.33.0:
     optional: true

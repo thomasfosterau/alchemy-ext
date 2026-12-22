@@ -1,0 +1,66 @@
+{
+  "name": "@thomasfosterau/alchemy-github",
+  "version": "0.1.0",
+  "description": "GitHub repository security settings and Actions permissions for Alchemy, beside @alchemy.run/github.",
+  "keywords": [
+    "alchemy",
+    "effect",
+    "github",
+    "infrastructure-as-code"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thomasfosterau/alchemy-ext.git",
+    "directory": "packages/github"
+  },
+  "files": [
+    "lib",
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./lib/index.d.ts",
+        "bun": "./src/index.ts",
+        "worker": "./src/index.ts",
+        "default": "./lib/index.js"
+      },
+      "./*": {
+        "types": "./lib/*.d.ts",
+        "bun": "./src/*.ts",
+        "worker": "./src/*.ts",
+        "default": "./lib/*.js"
+      },
+      "./package.json": "./package.json"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "alchemy-test"
+  },
+  "dependencies": {
+    "@distilled.cloud/github": "catalog:"
+  },
+  "devDependencies": {
+    "@alchemy.run/github": "catalog:",
+    "@alchemy.run/test": "catalog:",
+    "@types/bun": "catalog:",
+    "alchemy": "catalog:",
+    "effect": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@alchemy.run/github": "^2.0.0-beta.87",
+    "alchemy": "^2.0.0-beta.87",
+    "effect": "^4.1.4"
+  }
+}

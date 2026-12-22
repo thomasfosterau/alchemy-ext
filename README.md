@@ -7,6 +7,7 @@ Community [Alchemy](https://alchemy.run) providers, built on the [Distilled](htt
 | [`@thomasfosterau/alchemy-posthog`](./packages/posthog) | Project, ProjectSecretApiKey, ReverseProxy, FeatureFlag, Experiment, EarlyAccessFeature, Survey, Action, Cohort, Insight, Dashboard, Annotation, Endpoint, WarehouseView, HogFunction, BatchExport |
 | [`@thomasfosterau/alchemy-sentry`](./packages/sentry) | Team, Project, ClientKey, Member, TeamMembership, CronMonitor, MetricMonitor, Alert, Dashboard, ServiceHook, InboundFilter, ProjectOwnership |
 | [`@thomasfosterau/alchemy-npm`](./packages/npm) | TrustedPublisher, PackageAccess, Team, TeamMember, TeamPackageAccess, OrgMember, DistTag, PackageOwner, PackageDeprecation, AccessToken |
+| [`@thomasfosterau/alchemy-github`](./packages/github) | SecuritySettings, ActionsPermissions (what `@alchemy.run/github` has no resource for) |
 
 ## Using a provider
 
