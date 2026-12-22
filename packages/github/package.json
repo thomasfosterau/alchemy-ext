@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/alchemy-github",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "GitHub repository security settings and Actions permissions for Alchemy, beside @alchemy.run/github.",
   "keywords": [
     "alchemy",
