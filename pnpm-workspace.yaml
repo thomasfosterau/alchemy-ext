@@ -21,7 +21,7 @@ catalog:
   alchemy: "2.0.0-beta.88"
   effect: "~4.2.0"
   semver: "^7.7.2"
-  typescript: "^7.0.2"
+  typescript: "^7.1.2"
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4000
   vite-plus: 1.11.0
 overrides:
