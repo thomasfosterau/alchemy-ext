@@ -158,5 +158,6 @@ vite.config.ts.timestamp-*
 
 # alchemy-ext
 packages/*/lib
+/release/
 *.tsbuildinfo
 .alchemy

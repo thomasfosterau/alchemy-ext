@@ -1,28 +1,30 @@
 name: Release
 
+# `select` picks the Changesets mode; `version` opens the version PR. To
+# release, `build` packs the unpublished packages without `id-token`; `publish`,
+# in the protected `release` environment, only publishes those tarballs (npm
+# trusted publishing); `tag` signs the tags and creates the GitHub releases,
+# each with its package's SBOM. See README.md.
+
 on:
-  workflow_dispatch:
+  push:
+    branches: [trunk]
 
 permissions: {}
 
-concurrency:
-  group: release
-  cancel-in-progress: false
-
 jobs:
-  build:
-    name: Build and pack
-    if: github.repository == 'thomasfosterau/alchemy-ext' && github.ref == 'refs/heads/trunk'
+  select:
+    name: Select mode
+    if: github.repository == 'thomasfosterau/alchemy-ext' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    concurrency:
+      group: release-select-${{ github.ref }}
+      cancel-in-progress: true
     permissions:
       contents: read
     outputs:
-      count: ${{ steps.pack.outputs.count }}
-      sums: ${{ steps.pack.outputs.sums }}
-    env:
-      pnpm_config_verify_deps_before_run: "false"
-      NPM_CONFIG_IGNORE_SCRIPTS: "true"
+      mode: ${{ steps.mode.outputs.mode }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,67 +33,147 @@ jobs:
         uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           version-file: pnpm-workspace.yaml
-          node-version: "24"
+          node-version: lts
           cache: false
           run-install: |
-            - args: ["--frozen-lockfile", "--ignore-scripts"]
-      - name: Build
-        run: vp run -r build
-      - name: Pack new versions and record the release manifest
+            args: ["--frozen-lockfile", "--ignore-scripts"]
+      - name: Select mode
+        id: mode
+        uses: changesets/action/select-mode@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+
+  version:
+    name: Version packages
+    needs: select
+    if: needs.select.outputs.mode == 'version'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: release-version-${{ github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      pnpm_config_verify_deps_before_run: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
+        with:
+          version-file: pnpm-workspace.yaml
+          node-version: lts
+          cache: false
+          run-install: |
+            args: ["--frozen-lockfile", "--ignore-scripts"]
+      - name: Create or update the version PR
+        id: version
+        uses: changesets/action/version@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          script: vp run changeset:version
+          commit-message: "chore: version packages"
+          pr-title: "chore: version packages"
+      # Changesets has no assignee setting.
+      - name: Assign the owner to the version PR
+        if: steps.version.outputs.pr-number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.version.outputs.pr-number }}
+        run: gh pr edit "$PR_NUMBER" --add-assignee thomasfosterau
+
+  build:
+    name: Build and pack
+    needs: select
+    if: needs.select.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: release-publish-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      count: ${{ steps.pack.outputs.count }}
+      sums: ${{ steps.pack.outputs.sums }}
+    env:
+      # Stop pnpm re-installing (with lifecycle scripts) mid-job when a manifest looks newer than node_modules.
+      pnpm_config_verify_deps_before_run: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
+        with:
+          version-file: pnpm-workspace.yaml
+          node-version: lts
+          cache: false
+          run-install: |
+            args: ["--frozen-lockfile", "--ignore-scripts"]
+      # Builds, then packs each public package whose version is not on npm
+      # into release/ beside its CycloneDX SBOM, with release/manifest.json
+      # listing them in dependency order.
+      # The SHA-256 of every file leaves as a job output, so the jobs that
+      # download the artifact can tell whether it changed after this step.
+      - name: Build and pack
         id: pack
         run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/release"
-          entries="$RUNNER_TEMP/release-entries.jsonl"
-          mkdir -p "$out"
-          : > "$entries"
-          for dir in packages/*/; do
-            name=$(jq -r .name "${dir}package.json")
-            version=$(jq -r .version "${dir}package.json")
-            private=$(jq -r '.private // false' "${dir}package.json")
-            if [ "$private" = "true" ]; then continue; fi
-            tarball=""
-            if ! npm view "${name}@${version}" version >/dev/null 2>&1; then
-              (cd "$dir" && vp pm pack --pack-destination "$out")
-              tarball="thomasfosterau-${name#@thomasfosterau/}-$version.tgz"
-              test -f "$out/$tarball"
-            else
-              echo "${name}@${version} is already published"
-            fi
-            jq -cn --arg name "$name" --arg version "$version" --arg tarball "$tarball" \
-              '{name: $name, version: $version, tarball: $tarball}' >> "$entries"
-          done
-          jq -s '.' "$entries" > "$out/manifest.json"
-          cd "$out"
-          shopt -s nullglob
-          tarballs=(*.tgz)
-          echo "count=${#tarballs[@]}" >> "$GITHUB_OUTPUT"
+          vp run release:pack
+          echo "count=$(jq length release/manifest.json)" >> "$GITHUB_OUTPUT"
           {
             echo "sums<<EOF"
-            sha256sum manifest.json "${tarballs[@]}"
+            (cd release && sha256sum manifest.json $(jq -r '.[] | .tarball, .sbom' manifest.json))
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
+      # Only the version PR publishes: a merged PR that edits a `version` by
+      # hand fails here instead of reaching npm.
+      - name: Require the version PR
+        if: steps.pack.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          pr=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .head.ref == "changeset-release/trunk" and .user.login == "github-actions[bot]" and .title == "chore: version packages")] | .[0].number // empty')
+          if [ -z "$pr" ]; then
+            echo "::error::$GITHUB_SHA is not the merge of the chore: version packages PR; publishing nothing."
+            exit 1
+          fi
+          echo "publishing the version PR #$pr"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.pack.outputs.count != '0'
         with:
           name: release
-          path: ${{ runner.temp }}/release/
+          path: release/
           if-no-files-found: error
           retention-days: 7
 
+  # The only job holding `id-token`. It runs no repository or dependency code:
+  # no install, no build, no cache, only pnpm publishing the tarballs `build`
+  # packed. The artifact lands outside the working directory, so a file in it
+  # (a `pnpm-workspace.yaml` naming a pnpmfile) can't configure pnpm, and only
+  # tarballs whose digest, name and version check out are published.
   publish:
     name: Publish to npm
     needs: build
-    if: github.ref == 'refs/heads/trunk' && needs.build.outputs.count != '0'
+    if: needs.build.outputs.count != '0'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: release-publish-${{ github.ref }}
+      cancel-in-progress: false
     environment: release
     permissions:
       contents: read
       id-token: write
     env:
       SUMS: ${{ needs.build.outputs.sums }}
-      NPM_CONFIG_IGNORE_SCRIPTS: "true"
+      npm_config_ignore_pnpmfile: "true"
     steps:
+      # Only the files that pin the Vite+ and pnpm versions.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -103,7 +185,7 @@ jobs:
         uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           version-file: pnpm-workspace.yaml
-          node-version: "24"
+          node-version: lts
           cache: false
           run-install: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -115,72 +197,98 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/release"
           printf '%s\n' "$SUMS" | sha256sum --check --strict
-          expected=$(printf '%s\n' "$SUMS" | awk '{ print $2 }' | sort)
+          # Nothing but the manifest and the tarballs and SBOMs it lists.
+          expected=$( (echo manifest.json; jq -r '.[] | .tarball, .sbom' manifest.json) | sort)
           actual=$(find . -mindepth 1 -printf '%P\n' | sort)
           if [ "$expected" != "$actual" ]; then
-            echo "::error::the artifact holds files the build didn't pack"
+            echo "::error::the artifact holds files the manifest doesn't list"
             diff <(echo "$expected") <(echo "$actual") || true
             exit 1
           fi
-          jq -c '.[] | select(.tarball != "")' manifest.json | while read -r entry; do
+          jq -c '.[]' manifest.json | while read -r entry; do
             name=$(jq -r .name <<<"$entry")
             version=$(jq -r .version <<<"$entry")
             tarball=$(jq -r .tarball <<<"$entry")
-            [[ "$name" =~ ^@thomasfosterau/alchemy-[a-z0-9-]+$ ]] || { echo "::error::$tarball holds $name"; exit 1; }
+            sbom=$(jq -r .sbom <<<"$entry")
+            [[ "$name" =~ ^@thomasfosterau/alchemy-[a-z0-9-]+$ ]] || { echo "::error::$name is not one of this repository's packages"; exit 1; }
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::$name has version $version"; exit 1; }
+            [ "$tarball" = "thomasfosterau-${name#@thomasfosterau/}-$version.tgz" ] || { echo "::error::$name@$version is in $tarball"; exit 1; }
+            [ "$sbom" = "${tarball%.tgz}.cdx.json" ] || { echo "::error::$name@$version has SBOM $sbom"; exit 1; }
             packed=$(tar -xzOf "$tarball" package/package.json | jq -r '"\(.name)@\(.version)"')
             [ "$packed" = "$name@$version" ] || { echo "::error::$tarball holds $packed"; exit 1; }
           done
+      # pnpm does the OIDC exchange and provenance itself. A version already on
+      # npm (a re-run after a partial failure) is skipped. The working directory
+      # is the sparse checkout, so pnpm reads only the repository's own config.
       - name: Publish the tarballs
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/release"
-          npm --version
-          jq -c '.[] | select(.tarball != "")' manifest.json | while read -r entry; do
+          jq -c '.[]' "$RUNNER_TEMP/release/manifest.json" | while read -r entry; do
+            name=$(jq -r .name <<<"$entry")
+            version=$(jq -r .version <<<"$entry")
             tarball=$(jq -r .tarball <<<"$entry")
-            npm publish "$tarball" --access public --ignore-scripts
+            status=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/${name/\//%2F}/$version")
+            case "$status" in
+              200) echo "already published $name@$version" ;;
+              404) vp pm publish "$RUNNER_TEMP/release/$tarball" --access public --no-git-checks -- --ignore-scripts ;;
+              *) echo "registry returned HTTP $status for $name@$version" >&2; exit 1 ;;
+            esac
           done
 
+  # `id-token` lets gitsign sign each tag with a short-lived Sigstore
+  # certificate for this workflow's identity, logged in Rekor. The job has no
+  # `environment`, so npm's trusted publisher refuses its token.
   tag:
     name: Tag and release
     needs: [build, publish]
-    if: github.ref == 'refs/heads/trunk' && needs.build.result == 'success' && needs.publish.result != 'failure' && needs.publish.result != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: release-publish-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: write
-    env:
-      SUMS: ${{ needs.build.outputs.sums }}
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
+        with:
+          version-file: pnpm-workspace.yaml
+          node-version: lts
+          cache: false
+          run-install: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
-          path: ${{ runner.temp }}/release
+          path: release
       - name: Verify the manifest
+        working-directory: release
+        env:
+          SUMS: ${{ needs.build.outputs.sums }}
+        run: printf '%s\n' "$SUMS" | sha256sum --check --strict
+      # The gitsign release binary, checked against its pinned SHA-256; git
+      # calls it by absolute path to sign.
+      - name: Set up gitsign
+        env:
+          GITSIGN_VERSION: 0.18.0
+          GITSIGN_SHA256: 2bc625472a08fea3bb6a57982c7d8b4978d1032251d305ceef3bf2ded0ca4483
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/release"
-          printf '%s\n' "$SUMS" | sha256sum --check --strict
-      - name: Create missing tags and GitHub releases
+          bin="$RUNNER_TEMP/gitsign"
+          curl -fsSL -o "$bin" "https://github.com/sigstore/gitsign/releases/download/v$GITSIGN_VERSION/gitsign_${GITSIGN_VERSION}_linux_amd64"
+          echo "$GITSIGN_SHA256  $bin" | sha256sum --check --strict
+          chmod +x "$bin"
+          git config --global gpg.format x509
+          git config --global gpg.x509.program "$bin"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      # Node built-ins only, with Node's own type stripping.
+      - name: Sign the tags and create the GitHub releases
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/release"
-          jq -c '.[]' manifest.json | while read -r entry; do
-            name=$(jq -r .name <<<"$entry")
-            version=$(jq -r .version <<<"$entry")
-            status=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/${name/\//%2F}/$version")
-            [ "$status" = "200" ] || { echo "::error::$name@$version is not on npm (HTTP $status)"; exit 1; }
-            tag="${name#@thomasfosterau/}@$version"
-            if gh release view "$tag" >/dev/null 2>&1; then
-              echo "already released $tag"
-            elif [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
-              gh release create "$tag" --title "$tag" --notes "Release $name@$version"
-            else
-              gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes "Release $name@$version"
-            fi
-          done
+          GITSIGN_TOKEN_PROVIDER: github-actions
+        run: node scripts/release.ts tag "$GITHUB_SHA"

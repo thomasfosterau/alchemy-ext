@@ -14,6 +14,7 @@ Read [README.md](README.md) first; this file adds only what is specific to agent
 
 - You may open pull requests in this repository. Use the GitHub MCP tools or `gh`, whichever is available, and write only to `thomasfosterau/alchemy-ext`. Never file issues in the upstream `alchemy-run/alchemy` repository.
 - Out-of-scope work you notice: file an issue here and move on.
+- A change to a published package's behaviour or its `.d.ts` needs a changeset (`vp exec changeset`); docs-, CI- and tooling-only changes need none. Never version or publish by hand: the Release workflow opens the `chore: version packages` pull request and the owner merges it ([README.md](README.md#releases)).
 - Fix lint findings in code. A rule is turned off only in `vite.config.ts`, with its reason.
 - Say in the PR body which gates couldn't run (the live suites, without credentials).
 
