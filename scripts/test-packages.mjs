@@ -4,6 +4,12 @@ import { join } from "node:path";
 
 const root = join(import.meta.dirname, "..", "packages");
 const suites = {
+  github: {
+    offline: ["test/Offline.test.ts"],
+    // None yet: it would need a throwaway repository and an admin token for it.
+    live: [],
+    env: {},
+  },
   npm: {
     offline: ["test/Offline.test.ts", "test/Providers.test.ts"],
     live: ["test/NPM.test.ts"],
@@ -72,6 +78,10 @@ let failed = false;
 for (const name of names) {
   const cwd = join(root, name);
   const files = live ? suites[name].live : suites[name].offline;
+  if (live && files.length === 0) {
+    console.log(`\n▶ ${name}: no live suite`);
+    continue;
+  }
   console.log(`\n▶ ${name} (${live ? "live" : "offline"})`);
   const run = spawnSync("bun", ["run", "test", "--", ...files], { cwd, encoding: "utf8" });
   process.stdout.write(run.stdout ?? "");

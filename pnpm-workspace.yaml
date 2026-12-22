@@ -5,8 +5,10 @@ packages:
 # Versions track upstream Alchemy's catalog so the packages can move into
 # alchemy-run/alchemy with no dependency changes.
 catalog:
+  "@alchemy.run/github": "2.0.0-beta.88"
   "@alchemy.run/test": "2.0.0-beta.88"
   "@distilled.cloud/core": "1.0.0-rc.23"
+  "@distilled.cloud/github": "1.0.0-rc.23"
   "@distilled.cloud/npm": "1.0.0-rc.23"
   "@distilled.cloud/posthog": "1.0.0-rc.23"
   "@distilled.cloud/sentry": "1.0.0-rc.23"
