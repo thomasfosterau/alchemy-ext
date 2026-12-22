@@ -93,6 +93,18 @@ pnpm run deploy   # alchemy deploy
 
 npm only accepts a trusted publisher for a package that already exists, so a new package is published once by hand before deploying: `vp run -r build`, then `pnpm -r publish --access public --publish-branch trunk` from the root, which publishes each package whose version is not on npm yet and asks for a one-time password. After that, bump the version and run the **Release** workflow from `trunk` (it refuses any other branch); it builds and packs each package whose version isn't on npm yet in one job, publishes the verified tarballs with the OIDC token in a protected `release` environment, then creates any missing tags and GitHub releases in a separate job without OIDC permission.
 
+### Repository settings
+
+[`infra/github.run.ts`](./infra/github.run.ts) declares the `release` environment (deployments from `trunk` only, the owner as a required reviewer), the `trunk` and release-tag rulesets, immutable releases, Dependabot alerts, private vulnerability reporting and secret scanning with push protection. The owner runs it, never CI or an agent:
+
+```sh
+cd infra
+pnpm run github:plan     # what differs from the live settings
+pnpm run github:deploy   # applies it
+```
+
+Both need a `GITHUB_TOKEN` with admin access to this repository, and `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the state store, from the environment or an untracked `.env`. A later plan shows any setting changed by hand.
+
 ## License
 
 Apache-2.0, the same licence as upstream Alchemy. See [LICENSE](./LICENSE).
