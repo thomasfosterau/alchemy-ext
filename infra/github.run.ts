@@ -80,6 +80,18 @@ export default Alchemy.Stack(
       deploymentBranchPolicy: { customBranchPolicies: ["trunk"] },
     }).pipe(RemovalPolicy.retain());
 
+    // Its secrets reach the live test accounts, so only `trunk`'s copy of the
+    // workflow may read them. No reviewer: the weekly run would wait for one.
+    // Retained because deleting an Environment deletes its secrets.
+    yield* GitHub.Environment("LiveTestsEnvironment", {
+      owner,
+      repository,
+      name: "live-tests",
+      waitTimer: 0,
+      preventSelfReview: false,
+      deploymentBranchPolicy: { customBranchPolicies: ["trunk"] },
+    }).pipe(RemovalPolicy.retain());
+
     yield* GitHubSettings.SecuritySettings("SecuritySettings", {
       owner,
       repository,

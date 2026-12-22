@@ -95,7 +95,7 @@ npm only accepts a trusted publisher for a package that already exists, so a new
 
 ### Repository settings
 
-[`infra/github.run.ts`](./infra/github.run.ts) declares the `release` environment (deployments from `trunk` only, the owner as a required reviewer), the `trunk` and release-tag rulesets, immutable releases, Dependabot alerts, private vulnerability reporting and secret scanning with push protection. The owner runs it, never CI or an agent:
+[`infra/github.run.ts`](./infra/github.run.ts) declares the `release` environment (deployments from `trunk` only, the owner as a required reviewer), the `live-tests` environment (`trunk` only, no reviewer, so the weekly run can start by itself), the `trunk` and release-tag rulesets, immutable releases, Dependabot alerts, private vulnerability reporting and secret scanning with push protection. The owner runs it, never CI or an agent:
 
 ```sh
 cd infra
