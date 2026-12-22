@@ -5,6 +5,7 @@ packages:
 # Versions track upstream Alchemy's catalog so the packages can move into
 # alchemy-run/alchemy with no dependency changes.
 catalog:
+  "@alchemy.run/cloudflare": "2.0.0-beta.88"
   "@alchemy.run/github": "2.0.0-beta.88"
   "@alchemy.run/test": "2.0.0-beta.88"
   "@distilled.cloud/core": "1.0.0-rc.23"
@@ -25,4 +26,6 @@ overrides:
   vite@*: "catalog:"
 
 minimumReleaseAge: 1440
-allowBuilds: {}
+allowBuilds:
+  # Under `@alchemy.run/cloudflare`; its binary is an optional dependency.
+  workerd: false

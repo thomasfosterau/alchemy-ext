@@ -2,16 +2,21 @@
   "name": "@thomasfosterau/alchemy-ext-infra",
   "version": "0.0.0",
   "private": true,
-  "description": "The npm packages of this repository, managed with Alchemy and @thomasfosterau/alchemy-npm.",
+  "description": "This repository's npm packages and GitHub settings, managed with Alchemy and our own providers.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "deploy": "alchemy deploy",
     "destroy": "alchemy destroy",
+    "github:deploy": "alchemy deploy github.run.ts --stage github",
+    "github:plan": "alchemy plan github.run.ts --stage github",
     "plan": "alchemy plan"
   },
   "devDependencies": {
+    "@alchemy.run/cloudflare": "catalog:",
+    "@alchemy.run/github": "catalog:",
     "@effect/platform-node": "catalog:",
+    "@thomasfosterau/alchemy-github": "workspace:*",
     "@thomasfosterau/alchemy-npm": "workspace:*",
     "@types/bun": "catalog:",
     "alchemy": "catalog:",
