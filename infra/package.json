@@ -18,7 +18,7 @@
     "@effect/platform-node": "catalog:",
     "@thomasfosterau/alchemy-github": "workspace:*",
     "@thomasfosterau/alchemy-npm": "workspace:*",
-    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
     "alchemy": "catalog:",
     "effect": "catalog:",
     "typescript": "catalog:"

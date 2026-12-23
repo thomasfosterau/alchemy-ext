@@ -21,8 +21,10 @@ updates:
     cooldown:
       default-days: 1
     ignore:
-      # `vite` is an alias of vite-plus-core, pinned to `vite-plus`, and moves by hand with it.
+      # `vite` is an alias of vite-plus-core, and `vitest` the version vite-plus
+      # bundles. Both are pinned to `vite-plus`, and move by hand with it.
       - dependency-name: "vite"
+      - dependency-name: "vitest"
     # A dependency joins the first group it matches, so the named sets come
     # first and `toolchain` takes every other development dependency.
     groups:

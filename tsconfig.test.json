@@ -1,6 +1,6 @@
 {
-  // Type-checks the live test suites against package sources.
+  // Type-checks the test suites against package sources.
   "extends": "./tsconfig.base.json",
-  "include": ["packages/*/test/**/*.ts"],
+  "include": ["test/**/*.ts", "packages/*/test/**/*.ts"],
   "compilerOptions": { "noEmit": true }
 }

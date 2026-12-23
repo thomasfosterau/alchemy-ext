@@ -10,17 +10,14 @@
     "check": "vp check",
     "fmt": "vp fmt",
     "prepare": "vp config",
-    "test": "vp run -r test"
+    "test": "vp test run"
   },
   "devDependencies": {
     "@changesets/changelog-github": "catalog:",
     "@changesets/cli": "catalog:",
-    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
-  },
-  "engines": {
-    "bun": "1.5.0"
   },
   "packageManager": "pnpm@12.29.0"
 }

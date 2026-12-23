@@ -1,9 +1,9 @@
-import { assert, expect } from "@alchemy.run/test";
-import * as Test from "@alchemy.run/test/Alchemy";
+import * as Test from "@alchemy.run/test/Vitest";
 import * as Dashboards from "@distilled.cloud/posthog/dashboards";
 import * as Flags from "@distilled.cloud/posthog/feature_flags";
 import * as Org from "@distilled.cloud/posthog/organizations";
 import * as Surveys from "@distilled.cloud/posthog/surveys";
+import { assert, expect } from "@effect/vitest";
 import * as PostHog from "@thomasfosterau/alchemy-posthog";
 import * as Effect from "effect/Effect";
 import { MinimumLogLevel } from "effect/References";
@@ -20,8 +20,6 @@ const createProjects = process.env.POSTHOG_TEST_CREATE_PROJECTS === "1";
 const { test } = Test.make({ providers: PostHog.providers() });
 
 const logLevel = Effect.provideService(MinimumLogLevel, process.env.DEBUG ? "Debug" : "Info");
-const tags = ["provider:posthog", "live"];
-
 const getFlag = (project: string, id: number) =>
   Flags.getFeatureFlag({ project_id: project, id }).pipe(
     // Deleted flags are soft-deleted: still readable, marked `deleted`.
@@ -97,7 +95,7 @@ test.provider.skipIf(!projectId)(
       expect(restored.key).toEqual(key);
       yield* stack.destroy();
     }).pipe(logLevel),
-  { tags, timeout: 120_000 },
+  { timeout: 120_000 },
 );
 
 test.provider.skipIf(!projectId)(
@@ -134,7 +132,7 @@ test.provider.skipIf(!projectId)(
       }).pipe(Effect.catchTag("NotFound", () => Effect.undefined));
       expect(after === undefined || after.deleted === true).toBe(true);
     }).pipe(logLevel),
-  { tags, timeout: 120_000 },
+  { timeout: 120_000 },
 );
 
 test.provider.skipIf(!projectId)(
@@ -182,7 +180,7 @@ test.provider.skipIf(!projectId)(
       );
       expect(after).toBeUndefined();
     }).pipe(logLevel),
-  { tags, timeout: 120_000 },
+  { timeout: 120_000 },
 );
 
 test.provider.skipIf(!createProjects)(
@@ -213,5 +211,5 @@ test.provider.skipIf(!createProjects)(
       }).pipe(Effect.catchTag("NotFound", () => Effect.undefined));
       expect(after === undefined || after.is_pending_deletion === true).toBe(true);
     }).pipe(logLevel),
-  { tags, timeout: 120_000 },
+  { timeout: 120_000 },
 );

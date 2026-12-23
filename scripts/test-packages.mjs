@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const root = join(import.meta.dirname, "..", "packages");
@@ -74,32 +75,51 @@ if (live) {
   }
 }
 
-let failed = false;
-for (const name of names) {
-  const cwd = join(root, name);
-  const files = live ? suites[name].live : suites[name].offline;
+const selected = names.map((name) => ({
+  name,
+  files: suites[name][live ? "live" : "offline"].map((file) => join(root, name, file)),
+}));
+const report = join(mkdtempSync(join(tmpdir(), "test-packages-")), "report.json");
+const run = spawnSync(
+  "vp",
+  [
+    "test",
+    "run",
+    "--reporter=default",
+    "--reporter=json",
+    `--outputFile.json=${report}`,
+    // Live files share their sandbox accounts.
+    ...(live ? ["--no-file-parallelism"] : []),
+    ...selected.flatMap(({ files }) => files),
+  ],
+  { cwd: join(root, ".."), stdio: "inherit" },
+);
+if (run.error || !existsSync(report)) {
+  console.error(`✗ the test run wrote no report${run.error ? `: ${run.error.message}` : ""}`);
+  process.exit(1);
+}
+
+let failed = run.status !== 0;
+const { testResults } = JSON.parse(readFileSync(report, "utf8"));
+for (const { name, files } of selected) {
   if (live && files.length === 0) {
-    console.log(`\n▶ ${name}: no live suite`);
+    console.log(`- ${name}: no live suite`);
     continue;
   }
-  console.log(`\n▶ ${name} (${live ? "live" : "offline"})`);
-  const run = spawnSync("bun", ["run", "test", "--", ...files], { cwd, encoding: "utf8" });
-  process.stdout.write(run.stdout ?? "");
-  process.stderr.write(run.stderr ?? "");
-  if (run.error) console.error(run.error.message);
-  const summary = /^Tests:\s*(\d+) failed \| (\d+) passed(?: \| (\d+) skipped)?/m.exec(
-    run.stdout ?? "",
-  );
-  const passed = Number(summary?.[2] ?? 0);
-  const skipped = Number(summary?.[3] ?? 0);
-  if (run.status !== 0) {
-    failed = true;
-  } else if (!summary || passed === 0) {
+  const statuses = testResults
+    .filter((result) => files.includes(result.name))
+    .flatMap((result) => result.assertionResults.map(({ status }) => status));
+  const passed = statuses.filter((status) => status === "passed").length;
+  if (passed === 0) {
     console.error(`✗ ${name}: no test passed`);
     failed = true;
-  } else if (skipped > 0) {
-    console.error(`✗ ${name}: ${skipped} test${skipped === 1 ? "" : "s"} skipped`);
+  } else if (passed < statuses.length) {
+    console.error(
+      `✗ ${name}: ${statuses.length - passed} of ${statuses.length} tests did not pass`,
+    );
     failed = true;
+  } else {
+    console.log(`✓ ${name}: ${passed} passed`);
   }
 }
 process.exit(failed ? 1 : 0);

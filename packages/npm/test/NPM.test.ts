@@ -1,8 +1,8 @@
-import { assert, expect } from "@alchemy.run/test";
-import * as Test from "@alchemy.run/test/Alchemy";
+import * as Test from "@alchemy.run/test/Vitest";
 import * as Access from "@distilled.cloud/npm/access";
 import * as Org from "@distilled.cloud/npm/org";
 import * as Teams from "@distilled.cloud/npm/team";
+import { assert, expect } from "@effect/vitest";
 import * as NPM from "@thomasfosterau/alchemy-npm";
 import * as Registry from "@thomasfosterau/alchemy-npm/Registry";
 import * as Effect from "effect/Effect";
@@ -33,7 +33,6 @@ const tokens = process.env.NPM_TEST_TOKENS === "1";
 const { test } = Test.make({ providers: NPM.providers() });
 
 const logLevel = Effect.provideService(MinimumLogLevel, process.env.DEBUG ? "Debug" : "Info");
-const tags = ["provider:npm", "live"];
 
 test.provider.skipIf(!pkg)(
   "trusted publisher: create, change workflow, delete",
@@ -71,7 +70,7 @@ test.provider.skipIf(!pkg)(
 
       yield* stack.destroy();
     }).pipe(logLevel),
-  { tags, timeout: 180_000 },
+  { timeout: 180_000 },
 );
 
 test.provider.skipIf(!pkg || !org || !team)(
@@ -99,7 +98,7 @@ test.provider.skipIf(!pkg || !org || !team)(
       yield* stack.destroy();
       expect((yield* grants())[pkg!]).toBeUndefined();
     }).pipe(logLevel),
-  { tags, timeout: 180_000 },
+  { timeout: 180_000 },
 );
 
 test.provider.skipIf(!org)(
@@ -128,7 +127,7 @@ test.provider.skipIf(!org)(
       yield* stack.destroy();
       expect(yield* teams()).not.toContain(`${org}:alchemy-test`);
     }).pipe(logLevel),
-  { tags, timeout: 180_000 },
+  { timeout: 180_000 },
 );
 
 test.provider.skipIf(!org || !invitee)(
@@ -149,7 +148,7 @@ test.provider.skipIf(!org || !invitee)(
       yield* stack.destroy();
       expect(yield* role()).toBeUndefined();
     }).pipe(logLevel),
-  { tags, timeout: 180_000 },
+  { timeout: 180_000 },
 );
 
 test.provider.skipIf(!pkg)(
@@ -179,7 +178,7 @@ test.provider.skipIf(!pkg)(
       const restored = yield* Registry.readPackument(pkg!);
       expect(restored.versions?.[latest]?.deprecated ?? "").toBe("");
     }).pipe(logLevel),
-  { tags, timeout: 180_000 },
+  { timeout: 180_000 },
 );
 
 test.provider.skipIf(!pkg || !user)(
@@ -198,7 +197,7 @@ test.provider.skipIf(!pkg || !user)(
       yield* stack.destroy();
       expect(yield* owners()).not.toContain(user);
     }).pipe(logLevel),
-  { tags, timeout: 180_000 },
+  { timeout: 180_000 },
 );
 
 test.provider.skipIf(!tokens)(
@@ -223,5 +222,5 @@ test.provider.skipIf(!tokens)(
 
       yield* stack.destroy();
     }).pipe(logLevel),
-  { tags, timeout: 180_000 },
+  { timeout: 180_000 },
 );

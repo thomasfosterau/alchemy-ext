@@ -3,7 +3,7 @@
   // the same way once they move upstream.
   "exclude": ["node_modules", "lib"],
   "compilerOptions": {
-    "types": ["bun"],
+    "types": ["node"],
     "lib": ["ESNext", "DOM"],
     "target": "ESNext",
     "moduleDetection": "force",

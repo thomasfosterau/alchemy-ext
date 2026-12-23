@@ -49,7 +49,7 @@ Each package registers an auth provider, so `alchemy profile edit` can store its
 
 ## Layout
 
-The packages follow upstream Alchemy's provider conventions so they can move into `alchemy-run/alchemy/packages/*` unchanged:
+The packages follow upstream Alchemy's provider conventions so their sources can move into `alchemy-run/alchemy/packages/*` unchanged:
 
 - One file per resource: the `Resource` contract, JSDoc (the API reference is generated from it) and its `Provider.effect` provider.
 - Providers use Distilled's typed errors (`Effect.catchTag("NotFound", ...)`), and `reconcile` is a single observe, ensure, sync flow.
@@ -65,13 +65,13 @@ vp install        # pnpm install, plus the pre-commit hook (`vp staged`)
 vp check          # oxfmt, type-aware oxlint and type checks, configured in vite.config.ts
 vp check --fix    # the same, fixing what it can
 vp run -r build   # tsc -b in every package
-vp run -r test    # every package's test suite (needs Bun, at package.json's engines.bun)
+vp test run       # every package's test suite, on Node
 vp run ci         # everything CI runs, in order
 ```
 
-Each package keeps upstream Alchemy's own scripts (`tsc -b`, `alchemy-test`) and has no Vite+ dependency, so it can move upstream as it is; Vite+ only lives at the root.
+Each package keeps upstream Alchemy's build script (`tsc -b`) and has no Vite+ dependency; Vite+ only lives at the root. The tests use upstream's Vitest adapter (`@alchemy.run/test/Vitest`), where upstream's own suites use its Bun runner, so moving a package upstream means swapping its test imports.
 
-`vp run ci` runs only each package's offline/mocked files, selected explicitly in `scripts/test-packages.mjs`; live credentials therefore cannot switch those suites off or make unauthenticated CI deploy real resources. The script fails if a package passes no tests or reports a skip. Run one package's complete suite with `vp run @thomasfosterau/alchemy-sentry#test`.
+`vp run ci` runs only each package's offline/mocked files, selected explicitly in `scripts/test-packages.mjs`; live credentials therefore cannot switch those suites off or make unauthenticated CI deploy real resources. The script fails if a package passes no tests or reports a skip. Run one package's complete suite with `vp test run packages/sentry`.
 
 `node scripts/test-packages.mjs --live` selects only the live files, validates all their required variables before running anything, and fails on any skip. `.github/workflows/live.yml` runs this weekly and on demand with the protected `live-tests` environment. Configure the variables and secrets listed there for dedicated sandbox accounts; npm uses `NPM_OTP_SECRET` (a base32 TOTP seed) so scheduled runs can generate fresh one-time passwords.
 

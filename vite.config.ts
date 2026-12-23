@@ -1,9 +1,8 @@
 import { defineConfig } from "vite-plus";
 
 // One config for the Vite+ toolchain (`vp check`, `vp fmt`, `vp lint`,
-// `vp run`, `vp staged`). The packages themselves keep upstream Alchemy's
-// per-package scripts (`tsc -b`, `alchemy-test`), so they move into
-// alchemy-run/alchemy unchanged.
+// `vp test`, `vp run`, `vp staged`). The packages themselves keep upstream
+// Alchemy's build script (`tsc -b`) and have no Vite+ dependency.
 export default defineConfig({
   run: {
     tasks: {
@@ -26,6 +25,13 @@ export default defineConfig({
         cache: false,
       },
     },
+  },
+  // Vitest on Node, through `@alchemy.run/test/Vitest`.
+  test: {
+    include: ["packages/*/test/**/*.test.ts"],
+    // `alchemy-test`'s default, for deploys against an API.
+    testTimeout: 120_000,
+    silent: "passed-only",
   },
   // Oxfmt, matching upstream Alchemy's formatter settings.
   fmt: {

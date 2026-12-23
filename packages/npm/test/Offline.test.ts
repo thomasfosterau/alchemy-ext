@@ -1,5 +1,5 @@
-import { assert, describe, expect, it } from "@alchemy.run/test";
 import { Credentials } from "@distilled.cloud/npm/Credentials";
+import { assert, describe, expect, it } from "@effect/vitest";
 import * as Otp from "@thomasfosterau/alchemy-npm/Otp";
 import * as Password from "@thomasfosterau/alchemy-npm/Password";
 import * as Registry from "@thomasfosterau/alchemy-npm/Registry";
@@ -11,6 +11,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
+import { serve } from "../../../test/serve.ts";
 
 // Offline suite: the hand-written registry operations against an in-memory
 // stand-in for the registry, and the one-time password and password
@@ -19,20 +20,17 @@ import * as TestClock from "effect/testing/TestClock";
 const packuments = new Map<string, Record<string, unknown>>();
 const puts: Array<{ path: string; body: unknown }> = [];
 
-const server = Bun.serve({
-  port: 0,
-  async fetch(request) {
-    const path = new URL(request.url).pathname;
-    const name = decodeURIComponent(path.slice(1)).replace(/\/-rev\/.*$/, "");
-    if (request.method === "PUT") {
-      puts.push({ path, body: await request.json() });
-      return Response.json({ ok: true });
-    }
-    const packument = packuments.get(name);
-    return packument
-      ? Response.json(packument)
-      : Response.json({ error: "Not found" }, { status: 404 });
-  },
+const server = await serve(async (request) => {
+  const path = new URL(request.url).pathname;
+  const name = decodeURIComponent(path.slice(1)).replace(/\/-rev\/.*$/, "");
+  if (request.method === "PUT") {
+    puts.push({ path, body: await request.json() });
+    return Response.json({ ok: true });
+  }
+  const packument = packuments.get(name);
+  return packument
+    ? Response.json(packument)
+    : Response.json({ error: "Not found" }, { status: 404 });
 });
 
 const RegistryLive = Layer.mergeAll(

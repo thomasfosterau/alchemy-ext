@@ -1,10 +1,11 @@
 import { Credentials } from "@alchemy.run/github/Credentials";
-import { expect } from "@alchemy.run/test";
-import * as Test from "@alchemy.run/test/Alchemy";
+import * as Test from "@alchemy.run/test/Vitest";
+import { expect } from "@effect/vitest";
 import * as GitHubSettings from "@thomasfosterau/alchemy-github";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
+import { serve } from "../../../test/serve.ts";
 
 // Offline suite: runs the providers against an in-memory stand-in for the
 // GitHub API, which refuses a toggle whose prerequisite is off, as GitHub
@@ -29,70 +30,65 @@ const missing = () => json({ message: "Not Found" }, 404);
 const refused = () => json({ message: "Validation Failed" }, 422);
 const status = (on: boolean) => ({ status: on ? "enabled" : "disabled" });
 
-const server = Bun.serve({
-  port: 0,
-  async fetch(request) {
-    const path = new URL(request.url).pathname;
-    if (!path.startsWith("/repos/acme/api")) return missing();
-    const setting = path.slice("/repos/acme/api".length);
-    const { method } = request;
-    if (method !== "GET") writes.push(`${method} ${setting}`);
-    const on = method === "PUT";
-    switch (setting) {
-      case "": {
-        if (method === "PATCH") {
-          const { security_and_analysis: change } = (await request.json()) as {
-            security_and_analysis: Record<string, { status: string }>;
-          };
-          const scanning = change.secret_scanning;
-          const push = change.secret_scanning_push_protection;
-          if (scanning) repository.scanning = scanning.status === "enabled";
-          if (push) {
-            if (!repository.scanning) return refused();
-            repository.push = push.status === "enabled";
-          }
+const server = await serve(async (request) => {
+  const path = new URL(request.url).pathname;
+  if (!path.startsWith("/repos/acme/api")) return missing();
+  const setting = path.slice("/repos/acme/api".length);
+  const { method } = request;
+  if (method !== "GET") writes.push(`${method} ${setting}`);
+  const on = method === "PUT";
+  switch (setting) {
+    case "": {
+      if (method === "PATCH") {
+        const { security_and_analysis: change } = (await request.json()) as {
+          security_and_analysis: Record<string, { status: string }>;
+        };
+        const scanning = change.secret_scanning;
+        const push = change.secret_scanning_push_protection;
+        if (scanning) repository.scanning = scanning.status === "enabled";
+        if (push) {
+          if (!repository.scanning) return refused();
+          repository.push = push.status === "enabled";
         }
-        return json({
-          security_and_analysis: {
-            secret_scanning: status(repository.scanning),
-            secret_scanning_push_protection: status(repository.push),
-          },
-        });
       }
-      case "/vulnerability-alerts":
-        if (method === "GET") return repository.alerts ? done() : missing();
-        if (!on && repository.fixes) return refused();
-        repository.alerts = on;
-        return done();
-      case "/automated-security-fixes":
-        if (method === "GET") return json({ enabled: repository.fixes, paused: false });
-        if (!repository.alerts) return refused();
-        repository.fixes = on;
-        return done();
-      case "/private-vulnerability-reporting":
-        if (method === "GET") return json({ enabled: repository.reporting });
-        repository.reporting = on;
-        return done();
-      case "/immutable-releases":
-        if (method === "GET") {
-          return repository.immutable
-            ? json({ enabled: true, enforced_by_owner: false })
-            : missing();
-        }
-        repository.immutable = on;
-        return done();
-      case "/actions/permissions":
-        if (method === "GET") return json(repository.actions);
-        repository.actions = (await request.json()) as typeof repository.actions;
-        return done();
-      case "/actions/permissions/workflow":
-        if (method === "GET") return json(repository.workflow);
-        repository.workflow = (await request.json()) as typeof repository.workflow;
-        return done();
-      default:
-        return missing();
+      return json({
+        security_and_analysis: {
+          secret_scanning: status(repository.scanning),
+          secret_scanning_push_protection: status(repository.push),
+        },
+      });
     }
-  },
+    case "/vulnerability-alerts":
+      if (method === "GET") return repository.alerts ? done() : missing();
+      if (!on && repository.fixes) return refused();
+      repository.alerts = on;
+      return done();
+    case "/automated-security-fixes":
+      if (method === "GET") return json({ enabled: repository.fixes, paused: false });
+      if (!repository.alerts) return refused();
+      repository.fixes = on;
+      return done();
+    case "/private-vulnerability-reporting":
+      if (method === "GET") return json({ enabled: repository.reporting });
+      repository.reporting = on;
+      return done();
+    case "/immutable-releases":
+      if (method === "GET") {
+        return repository.immutable ? json({ enabled: true, enforced_by_owner: false }) : missing();
+      }
+      repository.immutable = on;
+      return done();
+    case "/actions/permissions":
+      if (method === "GET") return json(repository.actions);
+      repository.actions = (await request.json()) as typeof repository.actions;
+      return done();
+    case "/actions/permissions/workflow":
+      if (method === "GET") return json(repository.workflow);
+      repository.workflow = (await request.json()) as typeof repository.workflow;
+      return done();
+    default:
+      return missing();
+  }
 });
 
 // Credentials are provided as a layer, not read from the environment, so the
@@ -112,7 +108,6 @@ const { test } = Test.make({
   ),
 });
 
-const tags = ["provider:github", "offline"];
 const scope = { owner: "acme", repository: "api" };
 
 /** Writes made while running `effect`. */
@@ -174,32 +169,28 @@ test.provider(
       expect(destroyed.writes).toEqual([]);
       expect(repository.immutable).toEqual(true);
     }),
-  { tags },
 );
 
-test.provider(
-  "actions permissions: writes only the half that differs",
-  (stack) =>
-    Effect.gen(function* () {
-      yield* stack.destroy();
-      repository = off();
-      const actions = (shaPinningRequired: boolean) =>
-        GitHubSettings.ActionsPermissions("Actions", {
-          ...scope,
-          enabled: true,
-          allowedActions: "all",
-          shaPinningRequired,
-          defaultWorkflowPermissions: "read",
-          canApprovePullRequestReviews: false,
-        });
+test.provider("actions permissions: writes only the half that differs", (stack) =>
+  Effect.gen(function* () {
+    yield* stack.destroy();
+    repository = off();
+    const actions = (shaPinningRequired: boolean) =>
+      GitHubSettings.ActionsPermissions("Actions", {
+        ...scope,
+        enabled: true,
+        allowedActions: "all",
+        shaPinningRequired,
+        defaultWorkflowPermissions: "read",
+        canApprovePullRequestReviews: false,
+      });
 
-      const token = yield* writesDuring(stack.deploy(actions(false)));
-      expect(token.writes).toEqual(["PUT /actions/permissions/workflow"]);
-      const pinned = yield* writesDuring(stack.deploy(actions(true)));
-      expect(pinned.writes).toEqual(["PUT /actions/permissions"]);
-      expect(repository.actions.sha_pinning_required).toEqual(true);
+    const token = yield* writesDuring(stack.deploy(actions(false)));
+    expect(token.writes).toEqual(["PUT /actions/permissions/workflow"]);
+    const pinned = yield* writesDuring(stack.deploy(actions(true)));
+    expect(pinned.writes).toEqual(["PUT /actions/permissions"]);
+    expect(repository.actions.sha_pinning_required).toEqual(true);
 
-      yield* stack.destroy();
-    }),
-  { tags },
+    yield* stack.destroy();
+  }),
 );
