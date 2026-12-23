@@ -16,7 +16,8 @@ catalog:
   "@distilled.cloud/posthog": "1.0.0-rc.23"
   "@distilled.cloud/sentry": "1.0.0-rc.23"
   "@effect/platform-node": "~4.2.0"
-  "@types/bun": "1.5.0"
+  "@effect/vitest": "~4.2.0"
+  "@types/node": "^24.11.0"
   "@types/semver": "^7.7.1"
   alchemy: "2.0.0-beta.88"
   effect: "~4.2.0"
@@ -24,8 +25,11 @@ catalog:
   typescript: "^7.1.2"
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vite-plus: 1.11.1
+  # Exactly the version vite-plus bundles: two copies would not share a runner.
+  vitest: 5.1.2
 overrides:
   vite@*: "catalog:"
+  vitest@*: "catalog:"
 
 minimumReleaseAge: 1440
 allowBuilds:

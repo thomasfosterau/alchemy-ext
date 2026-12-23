@@ -44,8 +44,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -b",
-    "test": "alchemy-test"
+    "build": "tsc -b"
   },
   "dependencies": {
     "@distilled.cloud/core": "catalog:",
@@ -54,11 +53,13 @@
   },
   "devDependencies": {
     "@alchemy.run/test": "catalog:",
-    "@types/bun": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
     "@types/semver": "catalog:",
     "alchemy": "catalog:",
     "effect": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "peerDependencies": {
     "alchemy": "^2.0.0-beta.88",

@@ -1,12 +1,13 @@
-import { expect } from "@alchemy.run/test";
-import * as Test from "@alchemy.run/test/Alchemy";
+import * as Test from "@alchemy.run/test/Vitest";
 import { Credentials } from "@distilled.cloud/npm/Credentials";
+import { expect } from "@effect/vitest";
 import * as NPM from "@thomasfosterau/alchemy-npm";
 import { NpmOtp } from "@thomasfosterau/alchemy-npm/Otp";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
+import { serve } from "../../../test/serve.ts";
 
 // Offline suite: the resources' lifecycles against an in-memory stand-in for
 // the registry. Credentials and the one-time password are provided as
@@ -21,62 +22,55 @@ interface Logged {
 const packuments = new Map<string, Record<string, any>>();
 const teams = new Set<string>();
 const requests: Logged[] = [];
+
 /** Responses to give the next matching requests instead of handling them. */
 const refusals: Array<{ method: string; path: RegExp; status: number; otp?: boolean }> = [];
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
-const server = Bun.serve({
-  port: 0,
-  async fetch(request) {
-    const path = decodeURIComponent(new URL(request.url).pathname);
-    requests.push({ method: request.method, path, otp: request.headers.get("npm-otp") });
-    const refusalIndex = refusals.findIndex(
-      (r) => r.method === request.method && r.path.test(path),
-    );
-    const refusal = refusals[refusalIndex];
-    if (refusal) {
-      refusals.splice(refusalIndex, 1);
-      const { status, otp } = refusal;
-      return otp
-        ? Response.json(
-            { error: "OTP required" },
-            { status, headers: { "www-authenticate": "OTP" } },
-          )
-        : json({ error: "Document update conflict" }, status);
-    }
+const server = await serve(async (request) => {
+  const path = decodeURIComponent(new URL(request.url).pathname);
+  requests.push({ method: request.method, path, otp: request.headers.get("npm-otp") });
+  const refusalIndex = refusals.findIndex((r) => r.method === request.method && r.path.test(path));
+  const refusal = refusals[refusalIndex];
+  if (refusal) {
+    refusals.splice(refusalIndex, 1);
+    const { status, otp } = refusal;
+    return otp
+      ? Response.json({ error: "OTP required" }, { status, headers: { "www-authenticate": "OTP" } })
+      : json({ error: "Document update conflict" }, status);
+  }
 
-    const user = /^\/-\/user\/org\.couchdb\.user:(.+)$/.exec(path);
-    if (user) return json({ name: user[1], email: `${user[1]}@example.com` });
+  const user = /^\/-\/user\/org\.couchdb\.user:(.+)$/.exec(path);
+  if (user) return json({ name: user[1], email: `${user[1]}@example.com` });
 
-    const scopeTeams = /^\/-\/org\/([^/]+)\/team$/.exec(path);
-    if (scopeTeams) {
-      const org = scopeTeams[1];
-      if (request.method === "PUT") {
-        const { name } = (await request.json()) as { name: string };
-        teams.add(`${org}:${name}`);
-        return json({}, 201);
-      }
-      return json([...teams].filter((team) => team.startsWith(`${org}:`)));
-    }
-    const team = /^\/-\/team\/([^/]+)\/([^/]+)$/.exec(path);
-    if (team && request.method === "DELETE") {
-      return teams.delete(`${team[1]}:${team[2]}`) ? json({}) : json({ error: "Not found" }, 404);
-    }
-
-    const [name] = path.slice(1).split("/-rev/");
-    if (name === undefined) return json({ error: "Not found" }, 404);
-    const packument = packuments.get(name);
-    if (!packument) return json({ error: "Not found" }, 404);
+  const scopeTeams = /^\/-\/org\/([^/]+)\/team$/.exec(path);
+  if (scopeTeams) {
+    const org = scopeTeams[1];
     if (request.method === "PUT") {
-      const body = (await request.json()) as Record<string, unknown>;
-      if (body._rev !== packument._rev) return json({ error: "Document update conflict" }, 409);
-      const [count] = String(packument._rev).split("-");
-      packuments.set(name, { ...packument, ...body, _rev: `${Number(count) + 1}-x` });
-      return json({ ok: true });
+      const { name } = (await request.json()) as { name: string };
+      teams.add(`${org}:${name}`);
+      return json({}, 201);
     }
-    return json(packument);
-  },
+    return json([...teams].filter((team) => team.startsWith(`${org}:`)));
+  }
+  const team = /^\/-\/team\/([^/]+)\/([^/]+)$/.exec(path);
+  if (team && request.method === "DELETE") {
+    return teams.delete(`${team[1]}:${team[2]}`) ? json({}) : json({ error: "Not found" }, 404);
+  }
+
+  const [name] = path.slice(1).split("/-rev/");
+  if (name === undefined) return json({ error: "Not found" }, 404);
+  const packument = packuments.get(name);
+  if (!packument) return json({ error: "Not found" }, 404);
+  if (request.method === "PUT") {
+    const body = (await request.json()) as Record<string, unknown>;
+    if (body._rev !== packument._rev) return json({ error: "Document update conflict" }, 409);
+    const [count] = String(packument._rev).split("-");
+    packuments.set(name, { ...packument, ...body, _rev: `${Number(count) + 1}-x` });
+    return json({ ok: true });
+  }
+  return json(packument);
 });
 
 const otpRefusal = (method: string, path: RegExp) =>
@@ -106,8 +100,6 @@ const providers = NPM.providers().pipe(
 );
 
 const { test } = Test.make({ providers });
-
-const tags = ["provider:npm", "offline"];
 
 /** Requests made while running `effect`, and how many codes it asked for. */
 const during = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -150,7 +142,6 @@ test.provider(
       yield* stack.destroy();
       expect(packuments.get("widget")?.maintainers).toEqual([{ name: "ada" }]);
     }),
-  { tags },
 );
 
 test.provider(
@@ -180,31 +171,27 @@ test.provider(
 
       yield* stack.destroy();
     }),
-  { tags },
 );
 
-test.provider(
-  "package owner: removing the last maintainer fails and writes nothing",
-  (stack) =>
-    Effect.gen(function* () {
-      yield* stack.destroy();
-      packuments.set("gizmo", { _id: "gizmo", _rev: "1-a", maintainers: [{ name: "ada" }] });
-      yield* stack.deploy(NPM.PackageOwner("Owner", { package: "gizmo", user: "ada" }));
+test.provider("package owner: removing the last maintainer fails and writes nothing", (stack) =>
+  Effect.gen(function* () {
+    yield* stack.destroy();
+    packuments.set("gizmo", { _id: "gizmo", _rev: "1-a", maintainers: [{ name: "ada" }] });
+    yield* stack.deploy(NPM.PackageOwner("Owner", { package: "gizmo", user: "ada" }));
 
-      const removed = yield* during(Effect.exit(stack.destroy()));
-      expect(Exit.isFailure(removed.result)).toBe(true);
-      expect(String(removed.result)).toContain("LastPackageOwner");
-      expect(writes(removed.requests)).toEqual([]);
+    const removed = yield* during(Effect.exit(stack.destroy()));
+    expect(Exit.isFailure(removed.result)).toBe(true);
+    expect(String(removed.result)).toContain("LastPackageOwner");
+    expect(writes(removed.requests)).toEqual([]);
 
-      packuments.set("gizmo", {
-        _id: "gizmo",
-        _rev: "2-a",
-        maintainers: [{ name: "ada" }, { name: "bob" }],
-      });
-      yield* stack.destroy();
-      expect(packuments.get("gizmo")?.maintainers).toEqual([{ name: "bob" }]);
-    }),
-  { tags },
+    packuments.set("gizmo", {
+      _id: "gizmo",
+      _rev: "2-a",
+      maintainers: [{ name: "ada" }, { name: "bob" }],
+    });
+    yield* stack.destroy();
+    expect(packuments.get("gizmo")?.maintainers).toEqual([{ name: "bob" }]);
+  }),
 );
 
 test.provider(
@@ -257,25 +244,21 @@ test.provider(
       expect(deprecated("1.0.0")).toBe("");
       expect(deprecated("1.2.0")).toBe("Broken build");
     }),
-  { tags },
 );
 
-test.provider(
-  "team: created under the organization, deleted at its own path",
-  (stack) =>
-    Effect.gen(function* () {
-      yield* stack.destroy();
-      const created = yield* during(stack.deploy(NPM.Team("Devs", { org: "acme", name: "devs" })));
-      expect(created.result.id).toBe("acme:devs");
-      expect(writes(created.requests)).toEqual(["PUT /-/org/acme/team otp=null"]);
+test.provider("team: created under the organization, deleted at its own path", (stack) =>
+  Effect.gen(function* () {
+    yield* stack.destroy();
+    const created = yield* during(stack.deploy(NPM.Team("Devs", { org: "acme", name: "devs" })));
+    expect(created.result.id).toBe("acme:devs");
+    expect(writes(created.requests)).toEqual(["PUT /-/org/acme/team otp=null"]);
 
-      otpRefusal("DELETE", /^\/-\/team\//);
-      const deleted = yield* during(stack.destroy());
-      expect(writes(deleted.requests)).toEqual([
-        "DELETE /-/team/acme/devs otp=null",
-        "DELETE /-/team/acme/devs otp=123456",
-      ]);
-      expect(teams.has("acme:devs")).toBe(false);
-    }),
-  { tags },
+    otpRefusal("DELETE", /^\/-\/team\//);
+    const deleted = yield* during(stack.destroy());
+    expect(writes(deleted.requests)).toEqual([
+      "DELETE /-/team/acme/devs otp=null",
+      "DELETE /-/team/acme/devs otp=123456",
+    ]);
+    expect(teams.has("acme:devs")).toBe(false);
+  }),
 );

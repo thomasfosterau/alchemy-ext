@@ -1,6 +1,6 @@
-import { expect } from "@alchemy.run/test";
-import * as Test from "@alchemy.run/test/Alchemy";
+import * as Test from "@alchemy.run/test/Vitest";
 import * as Actions from "@distilled.cloud/posthog/actions";
+import { expect } from "@effect/vitest";
 import * as PostHog from "@thomasfosterau/alchemy-posthog";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
@@ -14,8 +14,6 @@ const projectId = process.env.POSTHOG_TEST_PROJECT_ID;
 const { test } = Test.make({ providers: PostHog.providers() });
 
 const logLevel = Effect.provideService(MinimumLogLevel, process.env.DEBUG ? "Debug" : "Info");
-const tags = ["provider:posthog", "live"];
-
 const pageviews = {
   kind: "InsightVizNode",
   source: {
@@ -111,5 +109,5 @@ test.provider.skipIf(!projectId)(
       );
       expect(action === undefined || action.deleted === true).toBe(true);
     }).pipe(logLevel),
-  { tags, timeout: 180_000 },
+  { timeout: 180_000 },
 );

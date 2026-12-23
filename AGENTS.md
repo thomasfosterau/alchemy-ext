@@ -4,9 +4,10 @@ Read [README.md](README.md) first; this file adds only what is specific to agent
 
 ## The repository
 
-- Community [Alchemy](https://alchemy.run) providers (`packages/*`), incubated here before they are proposed upstream. Each package keeps upstream Alchemy's own scripts (`tsc -b`, `alchemy-test`) and has no Vite+ dependency, so it can move upstream unchanged. Vite+ lives only at the root (`vite.config.ts`), and so do the stricter lint rules.
-- `vp run ci` runs everything CI runs, in order: `vp check --deny-warnings`, `vp run -r build`, then `scripts/test-packages.mjs`, which runs each package's suite and fails a package that passes no test.
-- The tests run on Bun, at the version in `package.json`'s `engines.bun` (CI's setup-bun reads it). Move it together with `@types/bun` in the catalog.
+- Community [Alchemy](https://alchemy.run) providers (`packages/*`), incubated here before they are proposed upstream. Each package keeps upstream Alchemy's build script (`tsc -b`) and has no Vite+ dependency. Vite+ lives only at the root (`vite.config.ts`), and so do the test runner and the stricter lint rules.
+- `vp run ci` runs everything CI runs, in order: `vp check --deny-warnings`, `vp run -r build`, then `scripts/test-packages.mjs`, which runs the offline suites and fails a package that passes no test.
+- The tests run on Node with `vp test` (Vitest), through upstream's `@alchemy.run/test/Vitest` adapter; `expect` and `it` come from `@effect/vitest`. Nothing here needs Bun. Upstream runs its own suites with `alchemy-test` on Bun, so a package that moves there swaps those imports for `@alchemy.run/test/Alchemy` and `@alchemy.run/test`, and brings its own copy of `test/serve.ts`.
+- `vite-plus`, `vite` and `vitest` in the catalog move together: `vite` is the matching `vite-plus-core`, and `vitest` the exact version `vite-plus` bundles.
 - Each package has an offline suite (`test/Offline.test.ts`, a stand-in API in process) and a live suite that deploys real resources and skips without the credentials it documents (`packages/github` has no live suite yet). CI has none, so only the offline suites run there: a change to a provider's API calls needs an offline case. Offline suites provide their stand-in `Credentials` as a layer (never `process.env`), so they run whatever credentials are exported.
 - `infra/alchemy.run.ts` manages this repository's own npm publishing (trusted publishers, 2FA-only access, team access). Deploying it touches the real npm registry: the owner runs it. `infra/github.run.ts` does the same for the repository's GitHub settings.
 

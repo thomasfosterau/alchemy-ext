@@ -1,6 +1,6 @@
-import { expect } from "@alchemy.run/test";
-import * as Test from "@alchemy.run/test/Alchemy";
+import * as Test from "@alchemy.run/test/Vitest";
 import * as SentryApi from "@distilled.cloud/sentry";
+import { expect } from "@effect/vitest";
 import * as Sentry from "@thomasfosterau/alchemy-sentry";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
@@ -14,8 +14,6 @@ const organization = process.env.SENTRY_TEST_ORG;
 const { test } = Test.make({ providers: Sentry.providers() });
 
 const logLevel = Effect.provideService(MinimumLogLevel, process.env.DEBUG ? "Debug" : "Info");
-const tags = ["provider:sentry", "live"];
-
 const getTeam = (slug: string) =>
   SentryApi.getTeam({ organization_id_or_slug: organization!, team_id_or_slug: slug }).pipe(
     Effect.catchTag("NotFound", () => Effect.undefined),
@@ -106,7 +104,7 @@ test.provider.skipIf(!organization)(
       expect(after === undefined || after.status !== "active").toBe(true);
       expect(yield* getTeam(second.team.slug)).toBeUndefined();
     }).pipe(logLevel),
-  { tags, timeout: 180_000 },
+  { timeout: 180_000 },
 );
 
 test.provider.skipIf(!organization)(
@@ -138,7 +136,7 @@ test.provider.skipIf(!organization)(
 
       yield* stack.destroy();
     }).pipe(logLevel),
-  { tags, timeout: 180_000 },
+  { timeout: 180_000 },
 );
 
 test.provider.skipIf(!organization)(
@@ -258,7 +256,7 @@ test.provider.skipIf(!organization)(
 
       yield* stack.destroy();
     }).pipe(logLevel),
-  { tags, timeout: 300_000 },
+  { timeout: 300_000 },
 );
 
 // Inviting sends an email, so this needs an address to invite.
@@ -294,5 +292,5 @@ test.provider.skipIf(!organization || !inviteEmail)(
 
       yield* stack.destroy();
     }).pipe(logLevel),
-  { tags, timeout: 180_000 },
+  { timeout: 180_000 },
 );
