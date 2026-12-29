@@ -23,8 +23,8 @@ catalog:
   effect: "~4.2.0"
   semver: "^7.7.2"
   typescript: "^7.1.2"
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
-  vite-plus: 1.11.1
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
   # Exactly the version vite-plus bundles: two copies would not share a runner.
   vitest: 5.1.2
 overrides:
