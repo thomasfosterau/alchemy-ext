@@ -1,5 +1,5 @@
-import { Credentials } from "@alchemy.run/github/Credentials";
 import * as Test from "@alchemy.run/test/Vitest";
+import { Credentials } from "@distilled.cloud/github/Credentials";
 import { expect } from "@effect/vitest";
 import * as GitHubSettings from "@thomasfosterau/alchemy-github";
 import * as Effect from "effect/Effect";

@@ -97,7 +97,7 @@ Releases use [Changesets](https://github.com/changesets/changesets), as in the o
 
 1. A change to a published package's behaviour or its `.d.ts` carries a changeset (`vp exec changeset`).
 2. On a push to `trunk`, the **Release** workflow opens or updates the `chore: version packages` pull request. This needs **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**.
-3. Merging that pull request builds and packs each package whose version isn't on npm yet, publishes the verified tarballs with the OIDC token in the protected `release` environment, then signs the tags and creates the GitHub releases in a separate job that can't publish. No other commit publishes, so never edit a `version` by hand.
+3. Merging that pull request builds and packs each package whose version isn't on npm yet, publishes the verified tarballs with the OIDC token in the protected `release` environment, then signs the tags in a job holding only `id-token` and pushes them and creates the GitHub releases in a job holding only `contents: write`. No other commit publishes, so never edit a `version` by hand.
 
 `vp run release:pack` builds and packs the same tarballs into `release/` without publishing.
 
