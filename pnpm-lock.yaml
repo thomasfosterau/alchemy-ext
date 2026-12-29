@@ -199,20 +199,20 @@ catalogs:
       specifier: ^3.0.3
       version: 3.2.0
     '@distilled.cloud/core':
-      specifier: 1.0.0-rc.23
-      version: 1.0.0-rc.23
+      specifier: 1.0.0-rc.24
+      version: 1.0.0-rc.24
     '@distilled.cloud/github':
-      specifier: 1.0.0-rc.23
-      version: 1.0.0-rc.23
+      specifier: 1.0.0-rc.24
+      version: 1.0.0-rc.24
     '@distilled.cloud/npm':
-      specifier: 1.0.0-rc.23
-      version: 1.0.0-rc.23
+      specifier: 1.0.0-rc.24
+      version: 1.0.0-rc.24
     '@distilled.cloud/posthog':
-      specifier: 1.0.0-rc.23
-      version: 1.0.0-rc.23
+      specifier: 1.0.0-rc.24
+      version: 1.0.0-rc.24
     '@distilled.cloud/sentry':
-      specifier: 1.0.0-rc.23
-      version: 1.0.0-rc.23
+      specifier: 1.0.0-rc.24
+      version: 1.0.0-rc.24
     '@effect/platform-node':
       specifier: ~4.2.0
       version: 4.2.1
@@ -299,7 +299,7 @@ importers:
     dependencies:
       '@distilled.cloud/github':
         specifier: 'catalog:'
-        version: 1.0.0-rc.23(effect@4.2.1)
+        version: 1.0.0-rc.24(effect@4.2.1)
     devDependencies:
       '@alchemy.run/github':
         specifier: 'catalog:'
@@ -330,10 +330,10 @@ importers:
     dependencies:
       '@distilled.cloud/core':
         specifier: 'catalog:'
-        version: 1.0.0-rc.23(effect@4.2.1)
+        version: 1.0.0-rc.24(effect@4.2.1)
       '@distilled.cloud/npm':
         specifier: 'catalog:'
-        version: 1.0.0-rc.23(effect@4.2.1)
+        version: 1.0.0-rc.24(effect@4.2.1)
       semver:
         specifier: 'catalog:'
         version: 7.8.6
@@ -367,10 +367,10 @@ importers:
     dependencies:
       '@distilled.cloud/core':
         specifier: 'catalog:'
-        version: 1.0.0-rc.23(effect@4.2.1)
+        version: 1.0.0-rc.24(effect@4.2.1)
       '@distilled.cloud/posthog':
         specifier: 'catalog:'
-        version: 1.0.0-rc.23(effect@4.2.1)
+        version: 1.0.0-rc.24(effect@4.2.1)
     devDependencies:
       '@alchemy.run/test':
         specifier: 'catalog:'
@@ -398,10 +398,10 @@ importers:
     dependencies:
       '@distilled.cloud/core':
         specifier: 'catalog:'
-        version: 1.0.0-rc.23(effect@4.2.1)
+        version: 1.0.0-rc.24(effect@4.2.1)
       '@distilled.cloud/sentry':
         specifier: 'catalog:'
-        version: 1.0.0-rc.23(effect@4.2.1)
+        version: 1.0.0-rc.24(effect@4.2.1)
     devDependencies:
       '@alchemy.run/test':
         specifier: 'catalog:'
@@ -709,35 +709,45 @@ packages:
     peerDependencies:
       effect: ~4.1.7
 
+  '@distilled.cloud/core@1.0.0-rc.24':
+    resolution: {integrity: sha512-ysb3aRgsY6k3gcBghyg76njm/Qw6mzrwvbDfAfw6w0x56n5dw2sOxIuYHoNyIZGH2EsGrn/l8JaSKwhd5vozQg==}
+    peerDependencies:
+      effect: ~4.2.0
+
   '@distilled.cloud/github@1.0.0-rc.23':
     resolution: {integrity: sha512-28tQqxFycxpSblzT0K+KO3+MsupVZk/GDPASIDIl2SfHNODBxxYGMl4Q/j5uuYg3r4GrQyAMotqEZaTPKB7skg==}
     peerDependencies:
       effect: ~4.1.7
+
+  '@distilled.cloud/github@1.0.0-rc.24':
+    resolution: {integrity: sha512-f9t1GF3rLFmmwVzAh2sNNxos5dCbmBdcUZGPrVNLc1sL+1teyVY4hfhPaasRPtOEhSaqfAISO2xGJdPPd8nuEg==}
+    peerDependencies:
+      effect: ~4.2.0
 
   '@distilled.cloud/iceberg@1.0.0-rc.23':
     resolution: {integrity: sha512-R69oW90+u7r7bw3tYJ1yKhpdugT7qQHLlOAE2JVI5IpJd+7RE7HF26AgBMTANUdo2ZTCS/Qzb1ztmwQUsub6rw==}
     peerDependencies:
       effect: ~4.1.7
 
-  '@distilled.cloud/npm@1.0.0-rc.23':
-    resolution: {integrity: sha512-SHzgL+ghtFdv/3KLUbduX2/ux3UUFb/E190GRcS3wP+/Wb3ztVPrIikkQsuSf+GsWatRNHjkHm4uIQpWR8Glgg==}
+  '@distilled.cloud/npm@1.0.0-rc.24':
+    resolution: {integrity: sha512-bBI2oIEkcAXD2KZZdCZt60G/IU/SFAk7nqxSvO5EOnIH2urlov/gXc394l4c/KoqFZ2hdqGF7sYbq7sCpcBV7g==}
     peerDependencies:
-      effect: ~4.1.7
+      effect: ~4.2.0
 
-  '@distilled.cloud/posthog@1.0.0-rc.23':
-    resolution: {integrity: sha512-Wxqh780PlRDTM91/LSLGR8q6W5XvR8YcJ/dJLFFyCHG7pV1hSo728oIZwC6L+QrMJgbcQG4uaXfQZPBjv3hysg==}
+  '@distilled.cloud/posthog@1.0.0-rc.24':
+    resolution: {integrity: sha512-V4iUm6gGG6qHvzcGY1SZdTPyRLE9Nq97GN08pf46S0cxZOUK1b3NY6/kgI++AsMR2a1kO/kTwAVPFaUbsUDQqQ==}
     peerDependencies:
-      effect: ~4.1.7
+      effect: ~4.2.0
 
   '@distilled.cloud/s3@1.0.0-rc.23':
     resolution: {integrity: sha512-CKyBlzzVj2PIwbHDUwNpFQdBwizlqiQQNZ6zoqGBMtfoZV73JHRkPUpB8Oyyh5aAVr7Nfm9iYnUHSET0GxGq5w==}
     peerDependencies:
       effect: ~4.1.7
 
-  '@distilled.cloud/sentry@1.0.0-rc.23':
-    resolution: {integrity: sha512-Yz3WWswBwjtF6v+c8yyWPMKmfx2U5NyVzvIBf9QqWXD/Q7oS/NT2PBwUAo2zBwXcKAZMQPc5U8Q8rS3SzZKPyQ==}
+  '@distilled.cloud/sentry@1.0.0-rc.24':
+    resolution: {integrity: sha512-sexc1Di5+AK16R5dY/vQrJxIF62DNqf6SZ3Um7z6QKTMmAbsn6dwKJl6mXJXrx8ZkvpGzNTI4XS5NtoZXwNgrQ==}
     peerDependencies:
-      effect: ~4.1.7
+      effect: ~4.2.0
 
   '@effect/platform-bun@4.2.1':
     resolution: {integrity: sha512-Qlb5gRX487De7gpTTcBkpBhkLqbX2LLF9PXkXDXu1Ayz6FQ7pmWc6396aa/6tGbf1rcOl5ETlprzsGQXMOflMw==}
@@ -2620,9 +2630,18 @@ snapshots:
     dependencies:
       effect: 4.2.1
 
+  '@distilled.cloud/core@1.0.0-rc.24(effect@4.2.1)':
+    dependencies:
+      effect: 4.2.1
+
   '@distilled.cloud/github@1.0.0-rc.23(effect@4.2.1)':
     dependencies:
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.1)
+      effect: 4.2.1
+
+  '@distilled.cloud/github@1.0.0-rc.24(effect@4.2.1)':
+    dependencies:
+      '@distilled.cloud/core': 1.0.0-rc.24(effect@4.2.1)
       effect: 4.2.1
 
   '@distilled.cloud/iceberg@1.0.0-rc.23(effect@4.2.1)':
@@ -2630,14 +2649,14 @@ snapshots:
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.1)
       effect: 4.2.1
 
-  '@distilled.cloud/npm@1.0.0-rc.23(effect@4.2.1)':
+  '@distilled.cloud/npm@1.0.0-rc.24(effect@4.2.1)':
     dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.1)
+      '@distilled.cloud/core': 1.0.0-rc.24(effect@4.2.1)
       effect: 4.2.1
 
-  '@distilled.cloud/posthog@1.0.0-rc.23(effect@4.2.1)':
+  '@distilled.cloud/posthog@1.0.0-rc.24(effect@4.2.1)':
     dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.1)
+      '@distilled.cloud/core': 1.0.0-rc.24(effect@4.2.1)
       effect: 4.2.1
 
   '@distilled.cloud/s3@1.0.0-rc.23(effect@4.2.1)':
@@ -2646,9 +2665,9 @@ snapshots:
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.1)
       effect: 4.2.1
 
-  '@distilled.cloud/sentry@1.0.0-rc.23(effect@4.2.1)':
+  '@distilled.cloud/sentry@1.0.0-rc.24(effect@4.2.1)':
     dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.1)
+      '@distilled.cloud/core': 1.0.0-rc.24(effect@4.2.1)
       effect: 4.2.1
 
   '@effect/platform-bun@4.2.1(effect@4.2.1)':

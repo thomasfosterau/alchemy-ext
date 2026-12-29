@@ -1,9 +1,13 @@
 /**
  * The Release workflow's scripts (README.md), on Node built-ins only.
  * `pack [<out>]`, after `vp run -r build`, packs every unpublished public package
- * into `release/` with a CycloneDX SBOM and a manifest; `tag <sha> [<out>]`
- * signs a tag and creates a GitHub release, with the SBOM attached, for each
- * manifest entry, skipping those already released.
+ * into `release/` with a CycloneDX SBOM and a manifest; `sign <sha> <manifest> <out>`
+ * signs a tag object per manifest entry, skipping those already released or
+ * tagged, and writes each object to `out/`; `tag <sha> <manifest> <signed>`
+ * pushes the signed tag objects and creates a GitHub release, with the SBOM
+ * attached, for each entry, skipping those already released. `sign` runs in
+ * a job with `id-token` but no `contents: write`; `tag` has `contents: write`
+ * and no `id-token`.
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -141,12 +145,13 @@ const gh = (args: ReadonlyArray<string>, input?: string): void => {
 };
 
 /** Git with `GH_TOKEN` as an HTTP header from the environment: never on disk or argv. */
-const git = (args: ReadonlyArray<string>): string => {
+const git = (args: ReadonlyArray<string>, input?: Buffer): string => {
   const token = process.env["GH_TOKEN"] ?? "";
-  if (token === "") throw new Error("GH_TOKEN is required to push tags");
+  if (token === "") throw new Error("GH_TOKEN is required to reach GitHub");
   const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
   return execFileSync("git", args, {
     cwd: root,
+    input,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
     env: {
@@ -172,23 +177,6 @@ const remoteTagCommit = (tag: string): string | undefined => {
   return refs.get(`refs/tags/${tag}^{}`) ?? refs.get(`refs/tags/${tag}`);
 };
 
-/**
- * An annotated tag signed by the configured signer (gitsign in the Release
- * workflow), pushed to `origin`. A re-run keeps a tag already on `sha` and
- * refuses one anywhere else.
- */
-const signedTag = (tag: string, sha: string): void => {
-  const existing = remoteTagCommit(tag);
-  if (existing === sha) {
-    console.log(`already tagged ${tag}`);
-    return;
-  }
-  if (existing !== undefined) throw new Error(`${tag} tags ${existing}, not ${sha}`);
-  git(["tag", "--sign", "--message", tag, tag, sha]);
-  git(["push", "origin", `refs/tags/${tag}`]);
-  console.log(`signed and pushed ${tag}`);
-};
-
 const released = (tag: string): boolean => {
   try {
     execFileSync("gh", ["release", "view", tag], { stdio: "ignore" });
@@ -198,20 +186,70 @@ const released = (tag: string): boolean => {
   }
 };
 
-const tag = (sha: string, out: string): void => {
+/** Unscoped: `infra/github.run.ts` protects `alchemy-*` tags. */
+const tagName = (entry: Entry): string =>
+  `${entry.name.replace(/^@thomasfosterau\//, "")}@${entry.version}`;
+
+const manifestEntries = (manifest: string): ReadonlyArray<Entry> =>
   // SAFETY: `pack` wrote this file from `Entry` values, and the artifact
   // carries it unchanged between jobs of one run.
-  const entries = JSON.parse(
-    readFileSync(join(out, "manifest.json"), "utf8"),
-  ) as ReadonlyArray<Entry>;
-  for (const entry of entries) {
-    // Unscoped: `infra/github.run.ts` protects `alchemy-*` tags.
-    const name = `${entry.name.replace(/^@thomasfosterau\//, "")}@${entry.version}`;
+  JSON.parse(readFileSync(join(manifest, "manifest.json"), "utf8")) as ReadonlyArray<Entry>;
+
+/**
+ * An annotated tag signed by the configured signer (gitsign in the Release
+ * workflow's `sign` job). A re-run keeps a tag already on `sha` and refuses one
+ * anywhere else.
+ */
+const sign = (sha: string, manifest: string, out: string): void => {
+  mkdirSync(out, { recursive: true });
+  const signed: string[] = [];
+  for (const entry of manifestEntries(manifest)) {
+    const name = tagName(entry);
     if (released(name)) {
       console.log(`already released ${name}`);
       continue;
     }
-    signedTag(name, sha);
+    const existing = remoteTagCommit(name);
+    if (existing === sha) {
+      console.log(`already tagged ${name}`);
+      continue;
+    }
+    if (existing !== undefined) throw new Error(`${name} tags ${existing}, not ${sha}`);
+    git(["tag", "--sign", "--message", name, name, sha]);
+    writeFileSync(join(out, name), git(["cat-file", "tag", name]));
+    signed.push(name);
+    console.log(`signed ${name}`);
+  }
+  writeFileSync(join(out, "tags.json"), `${JSON.stringify(signed, null, 2)}\n`);
+};
+
+/**
+ * Pushes the tag objects `sign` wrote (re-imported into this clone, so the
+ * signatures are unchanged) and creates a GitHub release per manifest entry,
+ * skipping those already released. Runs in the job with `contents: write` and
+ * no `id-token`.
+ */
+const tag = (sha: string, manifest: string, signedDir: string): void => {
+  for (const entry of manifestEntries(manifest)) {
+    const name = tagName(entry);
+    if (released(name)) {
+      console.log(`already released ${name}`);
+      continue;
+    }
+    const existing = remoteTagCommit(name);
+    if (existing !== undefined && existing !== sha)
+      throw new Error(`${name} tags ${existing}, not ${sha}`);
+    if (existing === undefined) {
+      const file = join(signedDir, name);
+      if (!existsSync(file)) throw new Error(`no signed tag object for ${name}`);
+      const object = git(["hash-object", "-w", "-t", "tag", "--stdin"], readFileSync(file));
+      if (git(["rev-parse", `${object}^{commit}`]) !== sha)
+        throw new Error(`the signed tag object for ${name} does not point at ${sha}`);
+      git(["push", "origin", `${object}:refs/tags/${name}`]);
+      console.log(`pushed ${name}`);
+    } else {
+      console.log(`already tagged ${name}`);
+    }
     // `--verify-tag` releases the signed tag rather than creating a bare one.
     // With immutable releases on, the SBOM has to be attached here: assets
     // can't be added once the release is published.
@@ -220,7 +258,7 @@ const tag = (sha: string, out: string): void => {
         "release",
         "create",
         name,
-        join(out, entry.sbom),
+        join(manifest, entry.sbom),
         "--verify-tag",
         "--title",
         name,
@@ -236,6 +274,11 @@ const tag = (sha: string, out: string): void => {
 const defaultOut = join(root, "release");
 const [command, ...args] = process.argv.slice(2);
 if (command === "pack") await pack(resolve(args[0] ?? defaultOut));
-else if (command === "tag" && args[0] !== undefined && args[0] !== "")
-  tag(args[0], resolve(args[1] ?? defaultOut));
-else throw new Error("usage: node scripts/release.ts pack [<out>] | tag <sha> [<out>]");
+else if (command === "sign" && args[0] !== undefined && args[0] !== "" && args[1] !== undefined)
+  sign(args[0], resolve(args[1]), resolve(args[2] ?? "signed"));
+else if (command === "tag" && args[0] !== undefined && args[0] !== "" && args[1] !== undefined)
+  tag(args[0], resolve(args[1]), resolve(args[2] ?? "signed"));
+else
+  throw new Error(
+    "usage: node scripts/release.ts pack [<out>] | sign <sha> <manifest> [<out>] | tag <sha> <manifest> [<signed>]",
+  );

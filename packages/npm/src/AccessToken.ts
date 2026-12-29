@@ -206,7 +206,7 @@ export const AccessTokenProvider = () =>
           const token = yield* findToken(output.id);
           if (!isLive(token)) return;
           const npmOtp = yield* otp.code(`revoke the access token ${output.name}`);
-          yield* Tokens.deleteToken({ token: output.id, npmOtp }).pipe(
+          yield* Tokens.deleteToken({ token: Redacted.make(output.id), npmOtp }).pipe(
             Effect.catchTag("NotFound", () => Effect.void),
           );
         }, Effect.provideContext(context)),

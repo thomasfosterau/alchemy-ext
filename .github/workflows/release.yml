@@ -3,8 +3,9 @@ name: Release
 # `select` picks the Changesets mode; `version` opens the version PR. To
 # release, `build` packs the unpublished packages without `id-token`; `publish`,
 # in the protected `release` environment, only publishes those tarballs (npm
-# trusted publishing); `tag` signs the tags and creates the GitHub releases,
-# each with its package's SBOM. See README.md.
+# trusted publishing); `sign` holds only `id-token` and signs the tags;
+# `tag` holds only `contents: write` and pushes them, creating the GitHub
+# releases, each with its package's SBOM. See README.md.
 
 on:
   push:
@@ -235,11 +236,13 @@ jobs:
             esac
           done
 
-  # `id-token` lets gitsign sign each tag with a short-lived Sigstore
+  # `id-token` only: gitsign signs each tag object with a short-lived Sigstore
   # certificate for this workflow's identity, logged in Rekor. The job has no
-  # `environment`, so npm's trusted publisher refuses its token.
-  tag:
-    name: Tag and release
+  # `contents: write`, so it can neither push tags nor create releases, and no
+  # `environment`, so npm's trusted publisher refuses its token. The signed
+  # objects go to the `tag` job as an artifact.
+  sign:
+    name: Sign the tags
     needs: [build, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -247,7 +250,7 @@ jobs:
       group: release-publish-${{ github.ref }}
       cancel-in-progress: false
     permissions:
-      contents: write
+      contents: read
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -286,9 +289,59 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
       # Node built-ins only, with Node's own type stripping.
-      - name: Sign the tags and create the GitHub releases
+      - name: Sign the tags
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           GITSIGN_TOKEN_PROVIDER: github-actions
-        run: node scripts/release.ts tag "$GITHUB_SHA"
+        run: node scripts/release.ts sign "$GITHUB_SHA" release signed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: signed/
+          if-no-files-found: error
+          retention-days: 7
+
+  # `contents: write` only, so no OIDC token is minted here at all: this job
+  # pushes the tag objects `sign` produced (their signatures unchanged) and
+  # creates the GitHub releases.
+  tag:
+    name: Tag and release
+    needs: [build, publish, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release-publish-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
+        with:
+          version-file: pnpm-workspace.yaml
+          node-version: lts
+          cache: false
+          run-install: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed
+          path: signed
+      - name: Verify the manifest
+        working-directory: release
+        env:
+          SUMS: ${{ needs.build.outputs.sums }}
+        run: printf '%s\n' "$SUMS" | sha256sum --check --strict
+      # Node built-ins only, with Node's own type stripping.
+      - name: Push the tags and create the GitHub releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/release.ts tag "$GITHUB_SHA" release signed
