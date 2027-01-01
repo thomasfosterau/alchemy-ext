@@ -5,6 +5,12 @@ import { join } from "node:path";
 
 const root = join(import.meta.dirname, "..", "packages");
 const suites = {
+  doppler: {
+    offline: ["test/Offline.test.ts"],
+    // None yet: it would need a throwaway workplace, on a plan with identities.
+    live: [],
+    env: {},
+  },
   github: {
     offline: ["test/Offline.test.ts"],
     // None yet: it would need a throwaway repository and an admin token for it.
@@ -25,6 +31,12 @@ const suites = {
       NPM_TEST_INVITEE: true,
       NPM_TEST_TOKENS: "1",
     },
+  },
+  planetscale: {
+    offline: ["test/Offline.test.ts"],
+    // None yet: it would need a throwaway organization.
+    live: [],
+    env: {},
   },
   posthog: {
     offline: ["test/Offline.test.ts"],

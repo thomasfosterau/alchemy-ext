@@ -8,6 +8,8 @@ Community [Alchemy](https://alchemy.run) providers, built on the [Distilled](htt
 | [`@thomasfosterau/alchemy-sentry`](./packages/sentry) | Team, Project, ClientKey, Member, TeamMembership, CronMonitor, MetricMonitor, Alert, Dashboard, ServiceHook, InboundFilter, ProjectOwnership |
 | [`@thomasfosterau/alchemy-npm`](./packages/npm) | TrustedPublisher, PackageAccess, Team, TeamMember, TeamPackageAccess, OrgMember, DistTag, PackageOwner, PackageDeprecation, AccessToken |
 | [`@thomasfosterau/alchemy-github`](./packages/github) | SecuritySettings, ActionsPermissions (what `@alchemy.run/github` has no resource for) |
+| [`@thomasfosterau/alchemy-doppler`](./packages/doppler) | Project, Environment, Config, Secret, ServiceAccount, ServiceAccountIdentity, ProjectMember (`@alchemy.run/doppler` only reads secrets) |
+| [`@thomasfosterau/alchemy-planetscale`](./packages/planetscale) | OidcTrust (what `@alchemy.run/planetscale` has no resource for) |
 
 ## Using a provider
 

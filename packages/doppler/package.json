@@ -1,0 +1,67 @@
+{
+  "name": "@thomasfosterau/alchemy-doppler",
+  "version": "0.3.3",
+  "description": "Doppler projects, environments, configs, secrets and service accounts for Alchemy, beside @alchemy.run/doppler.",
+  "keywords": [
+    "alchemy",
+    "doppler",
+    "effect",
+    "infrastructure-as-code"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thomasfosterau/alchemy-ext.git",
+    "directory": "packages/doppler"
+  },
+  "files": [
+    "lib",
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./lib/index.d.ts",
+        "bun": "./src/index.ts",
+        "worker": "./src/index.ts",
+        "default": "./lib/index.js"
+      },
+      "./*": {
+        "types": "./lib/*.d.ts",
+        "bun": "./src/*.ts",
+        "worker": "./src/*.ts",
+        "default": "./lib/*.js"
+      },
+      "./package.json": "./package.json"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@distilled.cloud/doppler": "catalog:"
+  },
+  "devDependencies": {
+    "@alchemy.run/doppler": "catalog:",
+    "@alchemy.run/test": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "alchemy": "catalog:",
+    "effect": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@alchemy.run/doppler": "^2.0.0-beta.88",
+    "alchemy": "^2.0.0-beta.88",
+    "effect": "catalog:"
+  }
+}

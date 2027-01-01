@@ -5,6 +5,8 @@
     { "path": "./packages/sentry" },
     { "path": "./packages/npm" },
     { "path": "./packages/github" },
+    { "path": "./packages/doppler" },
+    { "path": "./packages/planetscale" },
     { "path": "./tsconfig.test.json" },
     { "path": "./infra" }
   ]

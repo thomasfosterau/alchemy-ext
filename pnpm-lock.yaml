@@ -186,7 +186,13 @@ catalogs:
     '@alchemy.run/cloudflare':
       specifier: 2.0.0-beta.88
       version: 2.0.0-beta.88
+    '@alchemy.run/doppler':
+      specifier: 2.0.0-beta.88
+      version: 2.0.0-beta.88
     '@alchemy.run/github':
+      specifier: 2.0.0-beta.88
+      version: 2.0.0-beta.88
+    '@alchemy.run/planetscale':
       specifier: 2.0.0-beta.88
       version: 2.0.0-beta.88
     '@alchemy.run/test':
@@ -201,10 +207,16 @@ catalogs:
     '@distilled.cloud/core':
       specifier: 1.0.0-rc.25
       version: 1.0.0-rc.25
+    '@distilled.cloud/doppler':
+      specifier: 1.0.0-rc.25
+      version: 1.0.0-rc.25
     '@distilled.cloud/github':
       specifier: 1.0.0-rc.25
       version: 1.0.0-rc.25
     '@distilled.cloud/npm':
+      specifier: 1.0.0-rc.25
+      version: 1.0.0-rc.25
+    '@distilled.cloud/planetscale':
       specifier: 1.0.0-rc.25
       version: 1.0.0-rc.25
     '@distilled.cloud/posthog':
@@ -295,6 +307,37 @@ importers:
         specifier: 'catalog:'
         version: 7.1.2
 
+  packages/doppler:
+    dependencies:
+      '@distilled.cloud/doppler':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.25(effect@4.2.2)
+    devDependencies:
+      '@alchemy.run/doppler':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4))(effect@4.2.2)
+      '@alchemy.run/test':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(@effect/vitest@4.2.2(effect@4.2.2)(vitest@5.1.2))(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4))(effect@4.2.2)(vitest@5.1.2)
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.2.2(effect@4.2.2)(vitest@5.1.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      alchemy:
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.2
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))
+
   packages/github:
     dependencies:
       '@distilled.cloud/github':
@@ -350,6 +393,40 @@ importers:
       '@types/semver':
         specifier: 'catalog:'
         version: 7.8.0
+      alchemy:
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.2
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))
+
+  packages/planetscale:
+    dependencies:
+      '@distilled.cloud/core':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.25(effect@4.2.2)
+      '@distilled.cloud/planetscale':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.25(effect@4.2.2)
+    devDependencies:
+      '@alchemy.run/planetscale':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4))(effect@4.2.2)
+      '@alchemy.run/test':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(@effect/vitest@4.2.2(effect@4.2.2)(vitest@5.1.2))(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4))(effect@4.2.2)(vitest@5.1.2)
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.2.2(effect@4.2.2)(vitest@5.1.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
       alchemy:
         specifier: 'catalog:'
         version: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4)
@@ -482,6 +559,12 @@ packages:
       '@effect/platform-bun':
         optional: true
 
+  '@alchemy.run/doppler@2.0.0-beta.88':
+    resolution: {integrity: sha512-lffwAry/gIeqoMy7iuvH60bwwQDfIHa7jrdZHunZJgxSUcawAtnVmKN3zSK+32N66tUTPaeyJL904fmxFWbwjA==}
+    peerDependencies:
+      alchemy: 2.0.0-beta.88
+      effect: ~4.2.0
+
   '@alchemy.run/github@2.0.0-beta.88':
     resolution: {integrity: sha512-jhxITTqMH0nFgR2Gbs1NUWtS7/L1hHDzT3BwPZApTwgVwzrWCaJewZ4J/pwsQQjKJJy/6m21Uec8kzmPe36r7g==}
     peerDependencies:
@@ -492,6 +575,19 @@ packages:
     resolution: {integrity: sha512-0E47MUF4WMUVf7QFlTyGRXLnKcc6+dwQCmi11pyWnTX6nGwp+utWsoFJtzlrHWoiaqpsQZ9DaBsI3YyA1fvqwg==}
     peerDependencies:
       effect: ~4.2.0
+
+  '@alchemy.run/planetscale@2.0.0-beta.88':
+    resolution: {integrity: sha512-WJxTpsCGQ7NK3U4SihhB8Dv+6ZFVGY/X8yEGzogb0a+GnhsQMPy+G5AvyGnTw/B3EHUd1+oomt5DYOTZlbKhew==}
+    peerDependencies:
+      alchemy: 2.0.0-beta.88
+      effect: ~4.2.0
+      mysql2: ^3.24.2
+      pg: ^8.22.0
+    peerDependenciesMeta:
+      mysql2:
+        optional: true
+      pg:
+        optional: true
 
   '@alchemy.run/sigil@0.1.0-alpha.5':
     resolution: {integrity: sha512-cd8fLeGVMfSK+8aptKcfRJ8Wop30FotAMU5EYi2wED5j5r3Paqni1DiJxivenSDRbhw+O4XIn5QAlA0Eyi1roQ==}
@@ -714,6 +810,16 @@ packages:
     peerDependencies:
       effect: ~4.2.0
 
+  '@distilled.cloud/doppler@1.0.0-rc.23':
+    resolution: {integrity: sha512-WbGQP1ful6JfVtatmQo/f2y4+RpBFp4Vw3YgOVEOoq/Vtz68Bt7yY8IagGksk2PaXiqn2iuk1YJnl8xq9Pke3A==}
+    peerDependencies:
+      effect: ~4.1.7
+
+  '@distilled.cloud/doppler@1.0.0-rc.25':
+    resolution: {integrity: sha512-CbIc0aIHuYEZ9lYHySE+qayMD05vYmdUb3YOATtMvv/b3WxKC9dxRtH8vxz4cMqxVPY0jMavTN4FASoypVUZcw==}
+    peerDependencies:
+      effect: ~4.2.0
+
   '@distilled.cloud/github@1.0.0-rc.23':
     resolution: {integrity: sha512-28tQqxFycxpSblzT0K+KO3+MsupVZk/GDPASIDIl2SfHNODBxxYGMl4Q/j5uuYg3r4GrQyAMotqEZaTPKB7skg==}
     peerDependencies:
@@ -731,6 +837,16 @@ packages:
 
   '@distilled.cloud/npm@1.0.0-rc.25':
     resolution: {integrity: sha512-IGbs1KAxmWs5tO4e/sCzeeQH05Lzf1Luj8p+jJP/xjSjPYNyJmQV22G+rL320CaA3tvJWlSRs6qZ8LW6JtzF9g==}
+    peerDependencies:
+      effect: ~4.2.0
+
+  '@distilled.cloud/planetscale@1.0.0-rc.23':
+    resolution: {integrity: sha512-s2f1UDArwNilNy4XaBkZIUPvRWOujDAawPXk3z4kDqTW3XHP4lUfUZy7poIU6rOgwEsaqKh5JRcElGnTf8EjkA==}
+    peerDependencies:
+      effect: ~4.1.7
+
+  '@distilled.cloud/planetscale@1.0.0-rc.25':
+    resolution: {integrity: sha512-D4Jxwd/ZxuChKfbSpwUYht2nmlJtj1npI0ZOBNmlD2tXrRN0VyzO95Wc2ml8OZKF1p38wRH8IDxbKLnMc+sF7Q==}
     peerDependencies:
       effect: ~4.2.0
 
@@ -2415,6 +2531,12 @@ snapshots:
     optionalDependencies:
       '@effect/platform-bun': 4.2.1(effect@4.2.2)
 
+  '@alchemy.run/doppler@2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4))(effect@4.2.2)':
+    dependencies:
+      '@distilled.cloud/doppler': 1.0.0-rc.23(effect@4.2.2)
+      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4)
+      effect: 4.2.2
+
   '@alchemy.run/github@2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4))(effect@4.2.2)':
     dependencies:
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.2)
@@ -2428,6 +2550,19 @@ snapshots:
       chokidar: 5.0.0
       effect: 4.2.2
       rolldown: 1.2.16
+
+  '@alchemy.run/planetscale@2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4))(effect@4.2.2)':
+    dependencies:
+      '@alchemy.run/sql': 2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4))(effect@4.2.2)
+      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.2)
+      '@distilled.cloud/planetscale': 1.0.0-rc.23(effect@4.2.2)
+      alchemy: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.2))(@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(ws@8.23.4)
+      effect: 4.2.2
+    transitivePeerDependencies:
+      - '@effect/sql-libsql'
+      - '@effect/sql-mysql2'
+      - '@effect/sql-pg'
+      - '@types/pg'
 
   '@alchemy.run/sigil@0.1.0-alpha.5': {}
 
@@ -2640,6 +2775,16 @@ snapshots:
     dependencies:
       effect: 4.2.2
 
+  '@distilled.cloud/doppler@1.0.0-rc.23(effect@4.2.2)':
+    dependencies:
+      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.2)
+      effect: 4.2.2
+
+  '@distilled.cloud/doppler@1.0.0-rc.25(effect@4.2.2)':
+    dependencies:
+      '@distilled.cloud/core': 1.0.0-rc.25(effect@4.2.2)
+      effect: 4.2.2
+
   '@distilled.cloud/github@1.0.0-rc.23(effect@4.2.2)':
     dependencies:
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.2)
@@ -2656,6 +2801,16 @@ snapshots:
       effect: 4.2.2
 
   '@distilled.cloud/npm@1.0.0-rc.25(effect@4.2.2)':
+    dependencies:
+      '@distilled.cloud/core': 1.0.0-rc.25(effect@4.2.2)
+      effect: 4.2.2
+
+  '@distilled.cloud/planetscale@1.0.0-rc.23(effect@4.2.2)':
+    dependencies:
+      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.2)
+      effect: 4.2.2
+
+  '@distilled.cloud/planetscale@1.0.0-rc.25(effect@4.2.2)':
     dependencies:
       '@distilled.cloud/core': 1.0.0-rc.25(effect@4.2.2)
       effect: 4.2.2
