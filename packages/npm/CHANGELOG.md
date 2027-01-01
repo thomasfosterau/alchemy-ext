@@ -1,5 +1,11 @@
 # @thomasfosterau/alchemy-npm
 
+## 0.4.0
+
+### Minor Changes
+
+- [#60](https://github.com/thomasfosterau/alchemy-ext/pull/60) [`b228e80`](https://github.com/thomasfosterau/alchemy-ext/commit/b228e80d59c955edf2dbdfb6d51f4533e321ee72) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `TrustedPublisher` creates a package that doesn't exist yet by publishing an empty `0.0.0` (turn it off with `initialRelease: false`), accepts the `createStagedPackage` permission npm now adds to every trusted publisher instead of failing with `TrustedPublisherNotReturned`, and renews a trusted publisher that npm expired before the package's first release.
+
 ## 0.3.3
 
 ### Patch Changes
