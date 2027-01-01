@@ -101,7 +101,7 @@ Releases use [Changesets](https://github.com/changesets/changesets), as in the o
 
 `vp run release:pack` builds and packs the same tarballs into `release/` without publishing.
 
-npm only accepts a trusted publisher for a package that already exists, so publish a new package's first version by hand: run `vp run release:pack`, check that its tarball in `release/` holds `lib/`, and `npm publish` that tarball with `--access public`. Then deploy `infra/alchemy.run.ts` as above, before its next version is released.
+For a new package, deploy `infra/alchemy.run.ts` as above before its first release: npm only accepts a trusted publisher for a package that already exists, so the deploy publishes an empty `0.0.0` of it first. Then release within 2 days, because npm expires a trusted publisher that hasn't published by then. If it expires before the first release, deploy again to renew it.
 
 ### Repository settings
 

@@ -51,7 +51,7 @@ test.provider.skipIf(!pkg)(
         repository: "acme/alchemy-test",
         workflow: "release.yml",
       });
-      expect(first.permissions).toEqual(["createPackage"]);
+      expect(first.permissions).toContain("createPackage");
 
       const second = yield* stack.deploy(
         NPM.TrustedPublisher("Publisher", {

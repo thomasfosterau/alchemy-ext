@@ -12,8 +12,9 @@ import * as Effect from "effect/Effect";
 //   recommended setting once trusted publishing is in place;
 // - read-write access for the `alchemy-maintainers` team.
 //
-// A trusted publisher can only be added to a package that already exists,
-// so publish each new package once by hand before deploying (see README).
+// A trusted publisher can only be added to a package that already exists, so
+// `NPM.TrustedPublisher` publishes an empty 0.0.0 of a new one first. The
+// other resources take the package name from it, to run after that.
 
 /** npm organization that owns the `@thomasfosterau` scope. */
 const ORG = "thomasfosterau";
@@ -74,13 +75,13 @@ export default Alchemy.Stack(
     for (const pkg of packages) {
       const id = pascal(pkg.dir);
 
-      yield* NPM.TrustedPublisher(`${id}Publisher`, {
+      const publisher = yield* NPM.TrustedPublisher(`${id}Publisher`, {
         package: pkg.name,
         publisher: PUBLISHER,
       });
 
       yield* NPM.PackageAccess(`${id}Access`, {
-        package: pkg.name,
+        package: publisher.package,
         access: "public",
         requireTwoFactor: true,
         allowTokensToBypass: false,
@@ -89,7 +90,7 @@ export default Alchemy.Stack(
       yield* NPM.TeamPackageAccess(`${id}Maintainers`, {
         org: ORG,
         team: team.name,
-        package: pkg.name,
+        package: publisher.package,
         permissions: "read-write",
       });
     }

@@ -1,8 +1,11 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import * as Test from "@alchemy.run/test/Vitest";
 import { Credentials } from "@distilled.cloud/npm/Credentials";
 import { expect } from "@effect/vitest";
 import * as NPM from "@thomasfosterau/alchemy-npm";
 import { NpmOtp } from "@thomasfosterau/alchemy-npm/Otp";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -20,6 +23,8 @@ interface Logged {
 }
 
 const packuments = new Map<string, Record<string, any>>();
+const publishers = new Map<string, Array<Record<string, any>>>();
+let configCount = 0;
 const teams = new Set<string>();
 const requests: Logged[] = [];
 
@@ -59,9 +64,37 @@ const server = await serve(async (request) => {
     return teams.delete(`${team[1]}:${team[2]}`) ? json({}) : json({ error: "Not found" }, 404);
   }
 
+  const trust = /^\/-\/package\/(.+)\/trust(?:\/([^/]+))?$/.exec(path);
+  if (trust) {
+    const [, pkg, id] = trust as unknown as [string, string, string | undefined];
+    if (!packuments.has(pkg)) return json({ error: "Not found" }, 404);
+    const configs = publishers.get(pkg) ?? [];
+    if (request.method === "GET") return json(configs);
+    if (request.method === "DELETE") {
+      publishers.set(
+        pkg,
+        configs.filter((config) => config.id !== id),
+      );
+      return json({});
+    }
+    const added = ((await request.json()) as Array<Record<string, any>>).map((config) => ({
+      ...config,
+      id: `config-${++configCount}`,
+      // As npm has done since September 2026, asked for or not.
+      permissions: [...new Set([...config.permissions, "createStagedPackage"])],
+    }));
+    publishers.set(pkg, [...configs, ...added]);
+    return json(added);
+  }
+
   const [name] = path.slice(1).split("/-rev/");
   if (name === undefined) return json({ error: "Not found" }, 404);
   const packument = packuments.get(name);
+  if (!packument && request.method === "PUT") {
+    const body = (await request.json()) as Record<string, any>;
+    packuments.set(name, { ...body, _rev: "1-a" });
+    return json({ success: true });
+  }
   if (!packument) return json({ error: "Not found" }, 404);
   if (request.method === "PUT") {
     const body = (await request.json()) as Record<string, unknown>;
@@ -260,5 +293,152 @@ test.provider("team: created under the organization, deleted at its own path", (
       "DELETE /-/team/acme/devs otp=123456",
     ]);
     expect(teams.has("acme:devs")).toBe(false);
+  }),
+);
+
+const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
+
+const github = (workflow = "release.yml") =>
+  ({ type: "github", repository: "acme/sdk", workflow }) as const;
+
+test.provider("trusted publisher: a new package gets an initial 0.0.0 first", (stack) =>
+  Effect.gen(function* () {
+    yield* stack.destroy();
+    const props = { package: "@acme/new", publisher: github() };
+    otpRefusal("PUT", /^\/@acme\/new$/);
+    // The package takes a moment to appear after it is published.
+    refusals.push({ method: "POST", path: /\/trust$/, status: 404 });
+
+    const created = yield* during(stack.deploy(NPM.TrustedPublisher("New", props)));
+    expect(writes(created.requests)).toEqual([
+      "PUT /@acme/new otp=null",
+      "PUT /@acme/new otp=123456",
+      "POST /-/package/@acme/new/trust otp=123456",
+      "POST /-/package/@acme/new/trust otp=123456",
+    ]);
+    expect(created.result).toMatchObject({ package: "@acme/new", publisher: github() });
+
+    const published = packuments.get("@acme/new")!;
+    expect(published).toMatchObject({ access: "public", "dist-tags": { latest: "0.0.0" } });
+    const attachment = published._attachments["@acme/new-0.0.0.tgz"];
+    const tarball = Buffer.from(attachment.data, "base64");
+    expect(attachment.length).toBe(tarball.length);
+    expect(published.versions["0.0.0"].dist.integrity).toBe(
+      `sha512-${createHash("sha512").update(tarball).digest("base64")}`,
+    );
+    // Read by a real tar, which checks the hand-written headers.
+    const tar = (...args: string[]) => spawnSync("tar", args, { input: tarball }).stdout.toString();
+    expect(tar("-tzf", "-").trim().split("\n")).toEqual([
+      "package/package.json",
+      "package/README.md",
+    ]);
+    expect(JSON.parse(tar("-xzOf", "-", "package/package.json"))).toMatchObject({
+      name: "@acme/new",
+      version: "0.0.0",
+    });
+
+    const same = yield* during(stack.deploy(NPM.TrustedPublisher("New", props)));
+    expect(writes(same.requests)).toEqual([]);
+
+    yield* stack.destroy();
+    expect(publishers.get("@acme/new")).toEqual([]);
+    expect(packuments.has("@acme/new")).toBe(true);
+  }),
+);
+
+test.provider(
+  "trusted publisher: never publishes when the package exists or is opted out",
+  (stack) =>
+    Effect.gen(function* () {
+      yield* stack.destroy();
+      // npm also answers 404 for a package the token can't manage.
+      packuments.set("theirs", { _id: "theirs", _rev: "1-a", versions: { "1.0.0": {} } });
+      refusals.push({ method: "GET", path: /^\/-\/package\/theirs\/trust$/, status: 404 });
+      const theirs = yield* during(
+        Effect.exit(
+          stack.deploy(NPM.TrustedPublisher("P", { package: "theirs", publisher: github() })),
+        ),
+      );
+      expect(Exit.isFailure(theirs.result)).toBe(true);
+      expect(writes(theirs.requests)).toEqual([]);
+
+      const missing = yield* during(
+        Effect.exit(
+          stack.deploy(
+            NPM.TrustedPublisher("P", {
+              package: "missing",
+              publisher: github(),
+              initialRelease: false,
+            }),
+          ),
+        ),
+      );
+      expect(Exit.isFailure(missing.result)).toBe(true);
+      expect(writes(missing.requests)).toEqual([]);
+      yield* stack.destroy();
+    }),
+);
+
+test.provider(
+  "trusted publisher: adopts a match despite npm's extra staged permission, replaces a change",
+  (stack) =>
+    Effect.gen(function* () {
+      yield* stack.destroy();
+      packuments.set("sdk", { _id: "sdk", _rev: "1-a", versions: { "1.0.0": {} } });
+      publishers.set("sdk", [
+        {
+          id: "by-hand",
+          type: "github",
+          claims: { repository: "acme/sdk", workflow_ref: { file: "release.yml" } },
+          permissions: ["createPackage", "createStagedPackage"],
+        },
+      ]);
+      const deploy = (workflow?: string) =>
+        during(
+          stack.deploy(
+            NPM.TrustedPublisher("Sdk", { package: "sdk", publisher: github(workflow) }),
+          ),
+        );
+
+      const adopted = yield* deploy();
+      expect(adopted.result.id).toBe("by-hand");
+      expect(writes(adopted.requests)).toEqual([]);
+
+      const changed = yield* deploy("publish.yml");
+      expect(writes(changed.requests)).toEqual([
+        "DELETE /-/package/sdk/trust/by-hand otp=123456",
+        "POST /-/package/sdk/trust otp=123456",
+      ]);
+      yield* stack.destroy();
+    }),
+);
+
+test.provider("trusted publisher: renews one that expired before the first release", (stack) =>
+  Effect.gen(function* () {
+    yield* stack.destroy();
+    const deploy = during(
+      stack.deploy(NPM.TrustedPublisher("Late", { package: "late", publisher: github() })),
+    );
+    const clock = yield* Clock.Clock;
+    const twoDaysLater = Effect.provideService(Clock.Clock, {
+      currentTimeMillisUnsafe: () => clock.currentTimeMillisUnsafe() + TWO_DAYS_MS,
+      currentTimeMillis: Effect.map(clock.currentTimeMillis, (now) => now + TWO_DAYS_MS),
+      currentTimeNanosUnsafe: () => clock.currentTimeNanosUnsafe(),
+      currentTimeNanos: clock.currentTimeNanos,
+      monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+      monotonicTimeNanos: clock.monotonicTimeNanos,
+      sleep: (duration) => clock.sleep(duration),
+    });
+    const first = yield* deploy;
+    const renewed = yield* deploy.pipe(twoDaysLater);
+    expect(writes(renewed.requests)).toEqual([
+      `DELETE /-/package/late/trust/${first.result.id} otp=123456`,
+      "POST /-/package/late/trust otp=123456",
+    ]);
+
+    packuments.get("late")!.versions["0.1.0"] = {};
+    const released = yield* deploy.pipe(twoDaysLater);
+    expect(writes(released.requests)).toEqual([]);
+    yield* stack.destroy();
   }),
 );

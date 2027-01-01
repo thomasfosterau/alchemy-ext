@@ -34,7 +34,7 @@ yield* NPM.PackageDeprecation("SdkV1", {
 
 | Resource | Notes |
 | --- | --- |
-| `NPM.TrustedPublisher` | GitHub Actions, GitLab CI/CD or CircleCI. Not read back during refresh, because every read needs a one-time password. |
+| `NPM.TrustedPublisher` | GitHub Actions, GitLab CI/CD or CircleCI. Creates a package that does not exist yet with an empty `0.0.0` (`initialRelease: false` turns that off). npm expires a new trusted publisher that has not published within 2 days; redeploying renews it while the package has only its placeholder. Not read back during refresh, because every read needs a one-time password. |
 | `NPM.PackageAccess` | Visibility and publishing 2FA settings. Removing it leaves the settings as they are. |
 | `NPM.TeamPackageAccess` | Grants an organization team `read-only` or `read-write` access. |
 | `NPM.Team` | A team in an organization. npm can't edit or read back a team's description, so it is only set at creation. |
