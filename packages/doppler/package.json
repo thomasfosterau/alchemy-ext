@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/alchemy-doppler",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "description": "Doppler for Alchemy: everything in @alchemy.run/doppler, plus projects, environments, configs, secrets and service accounts.",
   "keywords": [
     "alchemy",
