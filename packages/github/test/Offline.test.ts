@@ -1,7 +1,9 @@
+import * as Upstream from "@alchemy.run/github";
 import * as Test from "@alchemy.run/test/Vitest";
 import { Credentials } from "@distilled.cloud/github/Credentials";
-import { expect } from "@effect/vitest";
-import * as GitHubSettings from "@thomasfosterau/alchemy-github";
+import { expect, it } from "@effect/vitest";
+import * as GitHub from "@thomasfosterau/alchemy-github";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
@@ -22,6 +24,7 @@ const off = () => ({
   workflow: { default_workflow_permissions: "write", can_approve_pull_request_reviews: true },
 });
 let repository = off();
+let variables = new Map<string, { name: string; value: string }>();
 let writes: string[] = [];
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -31,7 +34,8 @@ const refused = () => json({ message: "Validation Failed" }, 422);
 const status = (on: boolean) => ({ status: on ? "enabled" : "disabled" });
 
 const server = await serve(async (request) => {
-  const path = new URL(request.url).pathname;
+  // An Enterprise host serves the API under `/api/v3`.
+  const path = new URL(request.url).pathname.replace(/^\/api\/v3/, "");
   if (!path.startsWith("/repos/acme/api")) return missing();
   const setting = path.slice("/repos/acme/api".length);
   const { method } = request;
@@ -86,15 +90,26 @@ const server = await serve(async (request) => {
       if (method === "GET") return json(repository.workflow);
       repository.workflow = (await request.json()) as typeof repository.workflow;
       return done();
-    default:
-      return missing();
+    case "/actions/variables": {
+      const variable = (await request.json()) as { name: string; value: string };
+      variables.set(variable.name, variable);
+      return json({}, 201);
+    }
+    default: {
+      const name = setting.replace("/actions/variables/", "");
+      const variable = variables.get(name);
+      if (variable === undefined) return missing();
+      if (method === "GET") return json({ ...variable, created_at: "", updated_at: "" });
+      variables.delete(name);
+      return done();
+    }
   }
 });
 
 // Credentials are provided as a layer, not read from the environment, so the
 // suite never reaches GitHub, whatever token is exported.
 const { test } = Test.make({
-  providers: GitHubSettings.providers().pipe(
+  providers: GitHub.providers().pipe(
     Layer.provide(
       Layer.succeed(
         Credentials,
@@ -123,8 +138,8 @@ test.provider(
     Effect.gen(function* () {
       yield* stack.destroy();
       repository = off();
-      const security = (props: Partial<GitHubSettings.SecuritySettingsProps>) =>
-        GitHubSettings.SecuritySettings("Security", { ...scope, ...props });
+      const security = (props: Partial<GitHub.SecuritySettingsProps>) =>
+        GitHub.SecuritySettings("Security", { ...scope, ...props });
       const all = {
         // Listed dependants first: the provider orders them.
         automatedSecurityFixes: true,
@@ -176,7 +191,7 @@ test.provider("actions permissions: writes only the half that differs", (stack) 
     yield* stack.destroy();
     repository = off();
     const actions = (shaPinningRequired: boolean) =>
-      GitHubSettings.ActionsPermissions("Actions", {
+      GitHub.ActionsPermissions("Actions", {
         ...scope,
         enabled: true,
         allowedActions: "all",
@@ -194,3 +209,48 @@ test.provider("actions permissions: writes only the half that differs", (stack) 
     yield* stack.destroy();
   }),
 );
+
+// The login comes from configuration, as in CI, and the host from `baseUrl`.
+const enterprise = Test.make({
+  providers: GitHub.providers({ baseUrl: `http://localhost:${server.port}` }).pipe(
+    Layer.provide(
+      ConfigProvider.layer(
+        ConfigProvider.fromEnv({ env: { CI: "true", GH_ENTERPRISE_TOKEN: "ghp_offline" } }),
+      ),
+    ),
+  ),
+});
+
+for (const [login, suite] of [
+  ["a provided login", test],
+  ["the login from configuration, on `baseUrl`", enterprise.test],
+] as const) {
+  suite.provider(`providers: upstream's resources and ours use ${login}`, (stack) =>
+    Effect.gen(function* () {
+      yield* stack.destroy();
+      repository = off();
+      variables = new Map();
+      const both = Effect.gen(function* () {
+        yield* GitHub.Variable("Region", { ...scope, name: "REGION", value: "us-east-1" });
+        yield* GitHub.SecuritySettings("Security", { ...scope, immutableReleases: true });
+      });
+
+      const deployed = yield* writesDuring(stack.deploy(both));
+      expect(deployed.writes.toSorted()).toEqual([
+        "POST /actions/variables",
+        "PUT /immutable-releases",
+      ]);
+
+      const destroyed = yield* writesDuring(stack.destroy());
+      expect(destroyed.writes).toEqual(["DELETE /actions/variables/REGION"]);
+    }),
+  );
+}
+
+it("replaces no upstream export but `providers`", () => {
+  const ours: Readonly<Record<string, unknown>> = GitHub;
+  const replaced = Object.entries(Upstream).flatMap(([name, value]) =>
+    ours[name] === value ? [] : [name],
+  );
+  expect(replaced).toEqual(["providers"]);
+});

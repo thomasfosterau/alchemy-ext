@@ -1,17 +1,17 @@
 # @thomasfosterau/alchemy-github
 
-The [GitHub](https://github.com) repository settings that [`@alchemy.run/github`](https://www.npmjs.com/package/@alchemy.run/github) has no resource for, for [Alchemy](https://alchemy.run): security features and Actions permissions, built on [`@distilled.cloud/github`](https://www.npmjs.com/package/@distilled.cloud/github). Use it beside `@alchemy.run/github`, which covers repositories, rulesets, environments, secrets and the rest.
+[GitHub](https://github.com) for [Alchemy](https://alchemy.run): everything in [`@alchemy.run/github`](https://www.npmjs.com/package/@alchemy.run/github), re-exported, plus the repository settings it has no resource for, security features and Actions permissions. Import this package in its place; `providers()` registers both sets of resources and takes the same options.
 
 ```sh
 npm install alchemy @alchemy.run/github @thomasfosterau/alchemy-github effect
 ```
 
 ```typescript
-import * as GitHub from "@alchemy.run/github";
-import * as GitHubSettings from "@thomasfosterau/alchemy-github";
+import * as GitHub from "@thomasfosterau/alchemy-github";
 
-// providers: Layer.mergeAll(GitHub.providers(), GitHubSettings.providers())
-yield* GitHubSettings.SecuritySettings("Security", {
+// providers: GitHub.providers()
+yield* GitHub.Repository("Repository", { owner: "acme", name: "api" });
+yield* GitHub.SecuritySettings("Security", {
   owner: "acme",
   repository: "api",
   vulnerabilityAlerts: true,
@@ -22,16 +22,22 @@ yield* GitHubSettings.SecuritySettings("Security", {
 });
 ```
 
+What this package adds:
+
 | Resource | Notes |
 | --- | --- |
-| `GitHubSettings.SecuritySettings` | Dependabot alerts and security updates, secret scanning and push protection, private vulnerability reporting, immutable releases. A toggle left out is not managed. |
-| `GitHubSettings.ActionsPermissions` | Whether Actions run, which actions are allowed, SHA pinning, and the default `GITHUB_TOKEN` permissions. |
+| `GitHub.SecuritySettings` | Dependabot alerts and security updates, secret scanning and push protection, private vulnerability reporting, immutable releases. A toggle left out is not managed. |
+| `GitHub.ActionsPermissions` | Whether Actions run, which actions are allowed, SHA pinning, and the default `GITHUB_TOKEN` permissions. |
 
 Both are settings rather than objects: declaring one takes over whatever is set, a deploy writes only what differs, and destroying it leaves the repository as it is.
 
 ## Credentials
 
-The same login as `GitHub.providers()`: `alchemy profile edit`, or `GITHUB_ACCESS_TOKEN` / `GITHUB_TOKEN`. The token needs admin access to the repository.
+One login for every resource, the same as `@alchemy.run/github`'s: `alchemy profile edit`, or `GITHUB_ACCESS_TOKEN` / `GITHUB_TOKEN`. `SecuritySettings` and `ActionsPermissions` need a token with admin access to the repository.
+
+## Moving from `@alchemy.run/github`
+
+Change the import. Resource types and state keys are the same, so nothing is replaced. Import from the package root: of `@alchemy.run/github`'s subpaths, only its root exports are mirrored. `Providers` is `@alchemy.run/github`'s; the collection of the two resources above is `SettingsProviders`.
 
 ## Tests
 

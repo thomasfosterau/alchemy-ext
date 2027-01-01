@@ -1,15 +1,15 @@
 # alchemy-ext
 
-Community [Alchemy](https://alchemy.run) providers, built on the [Distilled](https://github.com/alchemy-run/distilled) Effect SDKs. They live here until they are proposed upstream to [alchemy-run/alchemy](https://github.com/alchemy-run/alchemy); if upstream ships its own provider for a service first, we switch to it and delete ours.
+Community [Alchemy](https://alchemy.run) providers, built on the [Distilled](https://github.com/alchemy-run/distilled) Effect SDKs. They live here until they are proposed upstream to [alchemy-run/alchemy](https://github.com/alchemy-run/alchemy); where upstream has its own provider for a service, our package re-exports it and adds what it lacks, so one import covers both.
 
 | Package | Resources |
 | --- | --- |
 | [`@thomasfosterau/alchemy-posthog`](./packages/posthog) | Project, ProjectSecretApiKey, ReverseProxy, FeatureFlag, Experiment, EarlyAccessFeature, Survey, Action, Cohort, Insight, Dashboard, Annotation, Endpoint, WarehouseView, HogFunction, BatchExport |
 | [`@thomasfosterau/alchemy-sentry`](./packages/sentry) | Team, Project, ClientKey, Member, TeamMembership, CronMonitor, MetricMonitor, Alert, Dashboard, ServiceHook, InboundFilter, ProjectOwnership |
 | [`@thomasfosterau/alchemy-npm`](./packages/npm) | TrustedPublisher, PackageAccess, Team, TeamMember, TeamPackageAccess, OrgMember, DistTag, PackageOwner, PackageDeprecation, AccessToken |
-| [`@thomasfosterau/alchemy-github`](./packages/github) | SecuritySettings, ActionsPermissions (what `@alchemy.run/github` has no resource for) |
-| [`@thomasfosterau/alchemy-doppler`](./packages/doppler) | Project, Environment, Config, Secret, ServiceAccount, ServiceAccountIdentity, ProjectMember (`@alchemy.run/doppler` only reads secrets) |
-| [`@thomasfosterau/alchemy-planetscale`](./packages/planetscale) | OidcTrust (what `@alchemy.run/planetscale` has no resource for) |
+| [`@thomasfosterau/alchemy-github`](./packages/github) | Everything in `@alchemy.run/github`, plus SecuritySettings, ActionsPermissions |
+| [`@thomasfosterau/alchemy-doppler`](./packages/doppler) | Everything in `@alchemy.run/doppler`, plus Project, Environment, Config, Secret, ServiceAccount, ServiceAccountIdentity, ProjectMember |
+| [`@thomasfosterau/alchemy-planetscale`](./packages/planetscale) | Everything in `@alchemy.run/planetscale`, plus OidcTrust |
 
 ## Using a provider
 
