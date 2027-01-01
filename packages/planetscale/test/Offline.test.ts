@@ -1,6 +1,7 @@
+import * as Upstream from "@alchemy.run/planetscale";
 import * as Test from "@alchemy.run/test/Vitest";
 import { Credentials } from "@distilled.cloud/planetscale/Credentials";
-import { expect } from "@effect/vitest";
+import { expect, it } from "@effect/vitest";
 import * as Planetscale from "@thomasfosterau/alchemy-planetscale";
 import { adopt } from "alchemy/AdoptPolicy";
 import * as Effect from "effect/Effect";
@@ -228,3 +229,26 @@ test.provider("takes over a trust made by hand only with adopt, from any page", 
     yield* stack.destroy();
   }),
 );
+
+test.provider("providers registers upstream's resources beside ours", (stack) =>
+  Effect.gen(function* () {
+    const registered = yield* stack.deploy(
+      Effect.gen(function* () {
+        const upstream = yield* Planetscale.Providers;
+        const ours = yield* Planetscale.ManagementProviders;
+        return [...Object.keys(upstream.providers), ...Object.keys(ours.providers)];
+      }),
+    );
+    expect(registered).toEqual(
+      expect.arrayContaining(["Planetscale.PostgresDatabase", "Planetscale.OidcTrust"]),
+    );
+  }),
+);
+
+it("replaces no upstream export but `providers`", () => {
+  const ours: Readonly<Record<string, unknown>> = Planetscale;
+  const replaced = Object.entries(Upstream).flatMap(([name, value]) =>
+    ours[name] === value ? [] : [name],
+  );
+  expect(replaced).toEqual(["providers"]);
+});

@@ -1,7 +1,7 @@
 {
   "name": "@thomasfosterau/alchemy-planetscale",
   "version": "0.3.3",
-  "description": "PlanetScale OIDC trusts for Alchemy, beside @alchemy.run/planetscale.",
+  "description": "PlanetScale for Alchemy: everything in @alchemy.run/planetscale, plus OIDC trusts.",
   "keywords": [
     "alchemy",
     "effect",
@@ -64,5 +64,10 @@
     "@alchemy.run/planetscale": "^2.0.0-beta.88",
     "alchemy": "^2.0.0-beta.88",
     "effect": "catalog:"
+  },
+  "alchemy": {
+    "contributes": [
+      "@thomasfosterau/alchemy-planetscale/Contributions"
+    ]
   }
 }

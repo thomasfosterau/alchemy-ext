@@ -1,21 +1,22 @@
 # @thomasfosterau/alchemy-planetscale
 
-[PlanetScale](https://planetscale.com) OIDC trusts for [Alchemy](https://alchemy.run). A trust lets a CI job exchange its OIDC token for a short-lived PlanetScale service token, so no long-lived token is stored. Use it beside [`@alchemy.run/planetscale`](https://www.npmjs.com/package/@alchemy.run/planetscale), which covers databases, branches, roles and service tokens.
+[PlanetScale](https://planetscale.com) for [Alchemy](https://alchemy.run): everything in [`@alchemy.run/planetscale`](https://www.npmjs.com/package/@alchemy.run/planetscale), re-exported, plus OIDC trusts. Import this package in its place; `providers()` registers both sets of resources.
+
+A trust lets a CI job exchange its OIDC token for a short-lived PlanetScale service token, so no long-lived token is stored.
 
 ```sh
 npm install alchemy @alchemy.run/planetscale @thomasfosterau/alchemy-planetscale effect
 ```
 
 ```typescript
-import * as Planetscale from "@alchemy.run/planetscale";
-import * as PlanetscaleTrusts from "@thomasfosterau/alchemy-planetscale";
+import * as Planetscale from "@thomasfosterau/alchemy-planetscale";
 
-// providers: Layer.mergeAll(Planetscale.providers(), PlanetscaleTrusts.providers())
-const trust = yield* PlanetscaleTrusts.OidcTrust("Staging", {
+// providers: Planetscale.providers()
+const trust = yield* Planetscale.OidcTrust("Staging", {
   name: "api staging",
   provider: "github_actions",
   maxTtlSeconds: 1800,
-  conditions: PlanetscaleTrusts.githubEnvironmentConditions({
+  conditions: Planetscale.githubEnvironmentConditions({
     repositoryId: 1234,
     repositoryOwnerId: 5678,
     environment: "staging",
@@ -29,6 +30,8 @@ const trust = yield* PlanetscaleTrusts.OidcTrust("Staging", {
 // trust.trustId is what the job signs in with; trust.audience what it requests its token for.
 ```
 
+What this package adds:
+
 | Export | Notes |
 | --- | --- |
 | `OidcTrust` | Changing its organization or provider replaces it, with a new id; anything else updates it in place. Reordering its conditions or accesses changes nothing. |
@@ -41,7 +44,11 @@ const trust = yield* PlanetscaleTrusts.OidcTrust("Staging", {
 
 ## Credentials
 
-The same login as `Planetscale.providers()`: `alchemy profile edit --add Planetscale`, or `PLANETSCALE_API_TOKEN_ID`, `PLANETSCALE_API_TOKEN` and `PLANETSCALE_ORGANIZATION`. A service token needs the `read_oidc_trusts` and `write_oidc_trusts` organization accesses, and can only grant a trust the accesses it has itself. A trust's organization defaults to the login's.
+One login for every resource, the same as `@alchemy.run/planetscale`'s: `alchemy profile edit --add Planetscale`, or `PLANETSCALE_API_TOKEN_ID`, `PLANETSCALE_API_TOKEN` and `PLANETSCALE_ORGANIZATION`. For `OidcTrust`, a service token needs the `read_oidc_trusts` and `write_oidc_trusts` organization accesses, and can only grant a trust the accesses it has itself. A trust's organization defaults to the login's.
+
+## Moving from `@alchemy.run/planetscale`
+
+Change the import. Resource types and state keys are the same, so nothing is replaced. The `MySQL` and `Postgres` subpaths are mirrored too; import anything else from the package root. `Providers` is `@alchemy.run/planetscale`'s; the collection that holds `OidcTrust` is `ManagementProviders`.
 
 ## Moving from a local copy
 

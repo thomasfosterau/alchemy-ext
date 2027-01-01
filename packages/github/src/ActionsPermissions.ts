@@ -2,7 +2,7 @@ import * as Actions from "@distilled.cloud/github/actions";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Effect from "effect/Effect";
-import type { Providers } from "./Providers.ts";
+import type { SettingsProviders } from "./Providers.ts";
 import { settingLifecycle } from "./Settings.ts";
 
 export interface ActionsPermissionsProps {
@@ -36,7 +36,7 @@ export type ActionsPermissionsAttributes = Omit<ActionsPermissionsProps, "owner"
  * @section Setting Actions permissions
  * @example Pinned actions and a read-only token
  * ```typescript
- * const actions = yield* GitHubSettings.ActionsPermissions("Actions", {
+ * const actions = yield* GitHub.ActionsPermissions("Actions", {
  *   owner: "acme",
  *   repository: "api",
  *   enabled: true,
@@ -52,7 +52,7 @@ export interface ActionsPermissions extends Resource<
   ActionsPermissionsProps,
   ActionsPermissionsAttributes,
   never,
-  Providers
+  SettingsProviders
 > {}
 export const ActionsPermissions = Resource<ActionsPermissions>("GitHub.ActionsPermissions");
 

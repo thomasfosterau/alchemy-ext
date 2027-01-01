@@ -2,7 +2,7 @@ import * as Repos from "@distilled.cloud/github/repos";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Effect from "effect/Effect";
-import type { Providers } from "./Providers.ts";
+import type { SettingsProviders } from "./Providers.ts";
 import { flipsFor, settingLifecycle } from "./Settings.ts";
 
 export interface SecuritySettingsProps {
@@ -45,7 +45,7 @@ export interface SecuritySettingsAttributes {
  * @section Setting security features
  * @example A public repository that publishes releases
  * ```typescript
- * const security = yield* GitHubSettings.SecuritySettings("Security", {
+ * const security = yield* GitHub.SecuritySettings("Security", {
  *   owner: "acme",
  *   repository: "api",
  *   vulnerabilityAlerts: true,
@@ -61,7 +61,7 @@ export interface SecuritySettings extends Resource<
   SecuritySettingsProps,
   SecuritySettingsAttributes,
   never,
-  Providers
+  SettingsProviders
 > {}
 export const SecuritySettings = Resource<SecuritySettings>("GitHub.SecuritySettings");
 

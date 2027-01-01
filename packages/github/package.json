@@ -1,7 +1,7 @@
 {
   "name": "@thomasfosterau/alchemy-github",
   "version": "0.3.3",
-  "description": "GitHub repository security settings and Actions permissions for Alchemy, beside @alchemy.run/github.",
+  "description": "GitHub for Alchemy: everything in @alchemy.run/github, plus repository security settings and Actions permissions.",
   "keywords": [
     "alchemy",
     "effect",
@@ -63,5 +63,10 @@
     "@alchemy.run/github": "^2.0.0-beta.87",
     "alchemy": "^2.0.0-beta.87",
     "effect": "^4.1.4"
+  },
+  "alchemy": {
+    "contributes": [
+      "@thomasfosterau/alchemy-github/Contributions"
+    ]
   }
 }

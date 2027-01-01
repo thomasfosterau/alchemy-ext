@@ -6,8 +6,7 @@
 
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as CloudflareState from "@alchemy.run/cloudflare/StateStore";
-import * as GitHub from "@alchemy.run/github";
-import * as GitHubSettings from "@thomasfosterau/alchemy-github";
+import * as GitHub from "@thomasfosterau/alchemy-github";
 import * as Alchemy from "alchemy";
 import { adopt } from "alchemy/AdoptPolicy";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
@@ -21,11 +20,7 @@ export default Alchemy.Stack(
   "AlchemyExtGitHub",
   {
     // Cloudflare's providers are here only for its state store.
-    providers: Layer.mergeAll(
-      Cloudflare.providers(),
-      GitHub.providers(),
-      GitHubSettings.providers(),
-    ),
+    providers: Layer.mergeAll(Cloudflare.providers(), GitHub.providers()),
     state: CloudflareState.state(),
     secrets: [Alchemy.Secrets.DotEnv(), Alchemy.Secrets.ProcessEnv()],
   },
@@ -92,7 +87,7 @@ export default Alchemy.Stack(
       deploymentBranchPolicy: { customBranchPolicies: ["trunk"] },
     }).pipe(RemovalPolicy.retain());
 
-    yield* GitHubSettings.SecuritySettings("SecuritySettings", {
+    yield* GitHub.SecuritySettings("SecuritySettings", {
       owner,
       repository,
       vulnerabilityAlerts: true,

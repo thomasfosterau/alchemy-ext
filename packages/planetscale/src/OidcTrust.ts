@@ -21,7 +21,7 @@ import {
   type TrustCondition,
   toTrustAccess,
 } from "./Plan.ts";
-import type { Providers } from "./Providers.ts";
+import type { ManagementProviders } from "./Providers.ts";
 
 export interface OidcTrustProps {
   /** The organization. Left out, the signed-in credentials' organization. Changing it replaces the trust. */
@@ -80,7 +80,7 @@ export interface OidcTrust extends Resource<
   OidcTrustProps,
   OidcTrustAttributes,
   never,
-  Providers
+  ManagementProviders
 > {}
 export const OidcTrust = Resource<OidcTrust>("Planetscale.OidcTrust");
 

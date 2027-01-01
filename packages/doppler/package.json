@@ -1,7 +1,7 @@
 {
   "name": "@thomasfosterau/alchemy-doppler",
   "version": "0.3.3",
-  "description": "Doppler projects, environments, configs, secrets and service accounts for Alchemy, beside @alchemy.run/doppler.",
+  "description": "Doppler for Alchemy: everything in @alchemy.run/doppler, plus projects, environments, configs, secrets and service accounts.",
   "keywords": [
     "alchemy",
     "doppler",
@@ -63,5 +63,10 @@
     "@alchemy.run/doppler": "^2.0.0-beta.88",
     "alchemy": "^2.0.0-beta.88",
     "effect": "catalog:"
+  },
+  "alchemy": {
+    "contributes": [
+      "@thomasfosterau/alchemy-doppler/Contributions"
+    ]
   }
 }

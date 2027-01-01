@@ -1,6 +1,6 @@
 # @thomasfosterau/alchemy-doppler
 
-[Doppler](https://www.doppler.com) projects, environments, configs, secrets, service accounts and their OIDC identities for [Alchemy](https://alchemy.run), built on [`@distilled.cloud/doppler`](https://www.npmjs.com/package/@distilled.cloud/doppler). [`@alchemy.run/doppler`](https://www.npmjs.com/package/@alchemy.run/doppler) reads a stack's secrets from Doppler; this package declares the Doppler project itself. Use them side by side.
+[Doppler](https://www.doppler.com) for [Alchemy](https://alchemy.run): everything in [`@alchemy.run/doppler`](https://www.npmjs.com/package/@alchemy.run/doppler), re-exported, which reads a stack's secrets from Doppler, plus resources that declare the Doppler project itself: environments, configs, secrets, service accounts and their OIDC identities. Import this package in its place.
 
 ```sh
 npm install alchemy @alchemy.run/doppler @thomasfosterau/alchemy-doppler effect
@@ -10,6 +10,7 @@ npm install alchemy @alchemy.run/doppler @thomasfosterau/alchemy-doppler effect
 import * as Doppler from "@thomasfosterau/alchemy-doppler";
 import { adopt } from "alchemy/AdoptPolicy";
 
+// secrets: [Doppler.Secrets({ project: "api", config: "staging" })]
 // providers: Doppler.providers()
 const project = yield* Doppler.Project("Project", { name: "api" });
 const staging = yield* Doppler.Environment("Staging", {
@@ -40,6 +41,8 @@ const identity = yield* Doppler.ServiceAccountIdentity("DeployIdentity", {
   ttlSeconds: 1800,
 });
 ```
+
+What this package adds:
 
 | Resource | Notes |
 | --- | --- |
